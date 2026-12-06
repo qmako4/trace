@@ -5,12 +5,24 @@
 // License: Open Database License (ODbL) — attribute "Open Food Facts
 // contributors" in the UI.
 //
+// Lookup order:
+//   1. Our own copy of OFF in Supabase (`off_products`, filled nightly by
+//      scripts/import-off.ts). This is the main path: OFF's live API is
+//      rate-limited and OFF asks that caching use the bulk exports.
+//   2. The live OFF API, for barcodes our copy doesn't have yet (new
+//      products, or countries outside the import filter).
+//   3. Open Beauty Facts, below.
+// In demo mode (no Supabase) step 1 is skipped.
+//
 // Also tries Open Beauty Facts (cosmetics — sunscreen, lotion, etc.)
 // as a fallback when the barcode isn't food. Same data shape, same
 // open license, same contributors network.
 
-import type { OFFProduct } from "@/types";
+import type { OFFProduct, OffProductRow } from "@/types";
 import { ensureProductImageCached } from "./imageCache";
+import { BARCODE_PATTERN, offRowToProduct } from "./offRecord";
+import { isDemoMode } from "./demoMode";
+import { supabase } from "./supabase";
 
 const FOOD_URL = "https://world.openfoodfacts.org/api/v2";
 const BEAUTY_URL = "https://world.openbeautyfacts.org/api/v2";
@@ -56,14 +68,33 @@ async function tryLookup(baseUrl: string, barcode: string): Promise<OFFProduct |
   return json.product;
 }
 
+async function tryLocalCopy(barcode: string): Promise<OFFProduct | null> {
+  if (isDemoMode) return null;
+  const { data, error } = await supabase
+    .from("off_products")
+    .select("*")
+    .eq("code", barcode)
+    .maybeSingle();
+  // A failure here (e.g. migration not run yet) shouldn't block scanning:
+  // fall through to the live API.
+  if (error) {
+    if (__DEV__) console.warn("[Trace] off_products lookup failed:", error.message);
+    return null;
+  }
+  return data ? offRowToProduct(data as OffProductRow) : null;
+}
+
 export async function getProductByBarcode(barcode: string): Promise<OFFProduct> {
   const clean = barcode.trim();
-  if (!/^[0-9]{6,14}$/.test(clean)) {
+  if (!BARCODE_PATTERN.test(clean)) {
     throw new Error(`Invalid barcode: ${barcode}`);
   }
 
-  // Try Open Food Facts first (food = the common case)
-  let product = await tryLookup(FOOD_URL, clean);
+  // Our local copy of Open Food Facts first, then the live API.
+  let product = await tryLocalCopy(clean);
+  if (!product) {
+    product = await tryLookup(FOOD_URL, clean);
+  }
 
   // Fall back to Open Beauty Facts (cosmetics — sunscreen, soap, etc.)
   if (!product) {

@@ -5,8 +5,9 @@ Every number in Trace is sourced from somewhere. This file lists where, what lic
 ## Products
 
 - **[Open Food Facts](https://world.openfoodfacts.org)** — open, crowdsourced product database. ~3M products globally including good UK coverage.
-- License: **ODbL** (Open Database License). Attribution required wherever OFF data is shown — currently the scan-result screen credits "Open Food Facts".
-- Used by: `services/openFoodFacts.ts`
+- License: **ODbL** (Open Database License); product images **CC BY-SA**. Attribution required wherever OFF data is shown — the scan-result screen shows an ODbL credit with links (`components/scan/OffAttribution.tsx`) and Profile → About has an Open Food Facts row.
+- **Local copy:** imported nightly from OFF's bulk export into the `off_products` table by `scripts/import-off.ts`; the app reads that first and only calls the live API on a miss. See [OPEN_FOOD_FACTS_MIRROR.md](OPEN_FOOD_FACTS_MIRROR.md), including the share-alike obligations.
+- Used by: `services/openFoodFacts.ts`, `services/offRecord.ts`
 - API reference: <https://openfoodfacts.github.io/openfoodfacts-server/api/>
 - When a barcode isn't in OFF, the right thing to do is contribute it back — see the `+ Add a product` flow on OFF.
 
@@ -70,7 +71,7 @@ Every number in Trace is sourced from somewhere. This file lists where, what lic
 
 We must visibly credit the following anywhere their data is shown to the user:
 
-1. **Open Food Facts** — already on scan-result via the explainer card.
+1. **Open Food Facts** — ODbL credit with links on scan-result and in Profile → About.
 2. **DWI** — already on water-quality screens via the "Data from Drinking Water Inspectorate" footer.
 3. **DEFRA UK-AIR** — implicitly via the Google Air Quality API ToS; we add an explicit mention on air detail when that screen ships.
 

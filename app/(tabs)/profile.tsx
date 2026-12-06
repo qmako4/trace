@@ -1,4 +1,4 @@
-import { Pressable, ScrollView, View } from "react-native";
+import { Linking, Pressable, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { supabase } from "@/services/supabase";
@@ -85,6 +85,13 @@ export default function Profile() {
           <GroupedList>
             <Pressable onPress={() => undefined}>
               <Row title="Data sources" subtitle="Where every number comes from" showChevron />
+            </Pressable>
+            <Pressable onPress={() => Linking.openURL("https://world.openfoodfacts.org")}>
+              <Row
+                title="Product data: Open Food Facts"
+                subtitle="Open Database License (ODbL) · images CC BY-SA"
+                showChevron
+              />
             </Pressable>
             <Pressable onPress={() => undefined}>
               <Row title="Scoring methodology" subtitle="How the Trace score is calculated" showChevron />
