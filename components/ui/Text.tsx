@@ -2,7 +2,7 @@
 // Wraps RN's Text and forwards a variant → className mapping. Inter is
 // loaded via @expo-google-fonts/inter and applied as fontFamily.
 
-import { forwardRef } from "react";
+import { forwardRef, type ComponentRef } from "react";
 import { Text as RNText, type TextProps as RNTextProps } from "react-native";
 
 export type TextVariant =
@@ -37,7 +37,7 @@ interface AppTextProps extends RNTextProps {
   className?: string;
 }
 
-export const AppText = forwardRef<RNText, AppTextProps>(
+export const AppText = forwardRef<ComponentRef<typeof RNText>, AppTextProps>(
   ({ variant = "body", className, ...rest }, ref) => {
     return <RNText ref={ref} className={`${CLASSES[variant]} ${className ?? ""}`} {...rest} />;
   },

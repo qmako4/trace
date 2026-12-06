@@ -1,7 +1,7 @@
 // 3 explainer slides — paginated horizontal scroll, dots indicator,
 // Skip + Next/Done CTAs. Native + iOS-feeling.
 
-import { useState, useRef } from "react";
+import { useState, useRef, type ComponentRef } from "react";
 import {
   Dimensions,
   Pressable,
@@ -52,7 +52,7 @@ export default function Slides() {
   const router = useRouter();
   const { width } = Dimensions.get("window");
   const [index, setIndex] = useState(0);
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
 
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const i = Math.round(e.nativeEvent.contentOffset.x / width);
