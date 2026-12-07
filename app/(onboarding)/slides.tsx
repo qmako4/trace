@@ -30,21 +30,21 @@ const SLIDES: Slide[] = [
     color: "#64d2ff",
     kicker: "AIR",
     title: "Know what you're breathing.",
-    body: "Live AQI for where you stand, aggregated from DEFRA monitoring across the UK.",
+    body: "Live air quality for where you are, with a link to the UK government's health advice.",
   },
   {
-    icon: "drop",
-    color: "#007aff",
-    kicker: "WATER",
-    title: "Trust what comes out of the tap.",
-    body: "Your supplier, your grade, your contaminant levels — straight from the Drinking Water Inspectorate.",
+    icon: "sun",
+    color: "#ff9500",
+    kicker: "SUN",
+    title: "Know when to cover up.",
+    body: "Today's UV index and when it peaks, with sun safety advice from the NHS.",
   },
   {
     icon: "leaf",
     color: "#34c759",
     kicker: "FOOD",
     title: "See your food, back to the farm.",
-    body: "Real producers within reach. Scan a barcode and see how processed it is — and a better option, if there is one.",
+    body: "Scan a barcode to see how processed it is, which additives it has and where it was made, from Open Food Facts.",
   },
 ];
 
@@ -103,10 +103,7 @@ export default function Slides() {
             />
           ))}
         </View>
-        <Button
-          label={index === SLIDES.length - 1 ? "Get started" : "Next"}
-          onPress={onNext}
-        />
+        <Button label={index === SLIDES.length - 1 ? "Get started" : "Next"} onPress={onNext} />
       </View>
     </SafeAreaView>
   );

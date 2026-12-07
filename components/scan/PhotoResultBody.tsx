@@ -14,12 +14,14 @@ const VERDICT_TITLES: Record<PhotoFoodResult["verdict"], string> = {
   real_food: "Real food.",
   processed: "Processed food.",
   ultra_processed: "Ultra-processed.",
+  unknown: "Not enough data.",
 };
 
 const VERDICT_LABELS: Record<PhotoFoodResult["verdict"], string> = {
   real_food: "Excellent",
   processed: "Decent",
   ultra_processed: "Poor",
+  unknown: "Incomplete",
 };
 
 interface PhotoResultBodyProps {
@@ -66,8 +68,8 @@ export function PhotoResultBody({ imageUri, result }: PhotoResultBodyProps) {
             ≈ {Math.round(result.calories_estimate)} kcal
           </AppText>
           <AppText className="text-sub text-text-1 mt-1">
-            P {Math.round(result.macros.protein_g)}g · C{" "}
-            {Math.round(result.macros.carbs_g)}g · F {Math.round(result.macros.fat_g)}g
+            P {Math.round(result.macros.protein_g)}g · C {Math.round(result.macros.carbs_g)}g · F{" "}
+            {Math.round(result.macros.fat_g)}g
           </AppText>
           <AppText
             className="font-mono text-text-3"
@@ -83,7 +85,11 @@ export function PhotoResultBody({ imageUri, result }: PhotoResultBodyProps) {
           <SectionLabel text="WHAT TO KNOW" />
           <View className="px-4" style={{ gap: 8 }}>
             {result.concerns.map((c, i) => (
-              <View key={i} className="bg-grey6 rounded-card px-4 py-3 flex-row" style={{ gap: 10 }}>
+              <View
+                key={i}
+                className="bg-grey6 rounded-card px-4 py-3 flex-row"
+                style={{ gap: 10 }}
+              >
                 <Icon name="warning" size={16} color="#ff9500" strokeWidth={1.8} />
                 <AppText className="text-sub text-text-1 flex-1">{c}</AppText>
               </View>
@@ -118,18 +124,12 @@ export function PhotoResultBody({ imageUri, result }: PhotoResultBodyProps) {
                     borderColor: "#34c759",
                   }}
                 >
-                  <AppText
-                    className="text-text-1 font-sans-bold"
-                    style={{ fontSize: 13 }}
-                  >
+                  <AppText className="text-text-1 font-sans-bold" style={{ fontSize: 13 }}>
                     {alt.score}
                   </AppText>
                 </View>
                 <View className="flex-1 min-w-0">
-                  <AppText
-                    className="text-sub font-sans-semibold text-text-1"
-                    numberOfLines={1}
-                  >
+                  <AppText className="text-sub font-sans-semibold text-text-1" numberOfLines={1}>
                     {alt.title}
                   </AppText>
                   <AppText className="text-caption text-text-2" numberOfLines={2}>

@@ -8,6 +8,7 @@ import { UvEnvCard } from "./UvEnvCard";
 import { BeachCard } from "./BeachCard";
 import { useAirQuality } from "@/hooks/useAirQuality";
 import { useWaterQuality } from "@/hooks/useWaterQuality";
+import { FEATURES } from "@/config/features";
 import { useProducersNearby } from "@/hooks/useProducers";
 import { useWeather } from "@/hooks/useWeather";
 import type { WaterQualityResult } from "@/types";
@@ -87,34 +88,38 @@ export function EnvGrid() {
             />
           )}
         </View>
-        <View className="flex-1">
-          {water.data ? (() => {
-            const { verdict, band } = waterVerdict(water.data);
-            return (
+        {FEATURES.waterQuality ? (
+          <View className="flex-1">
+            {water.data ? (
+              (() => {
+                const { verdict, band } = waterVerdict(water.data);
+                return (
+                  <EnvCard
+                    icon="drop"
+                    iconColor="#007aff"
+                    label="Water"
+                    value={String(water.data.scoreOutOf100)}
+                    verdict={verdict}
+                    band={band}
+                    meta={waterMeta(water.data)}
+                    ringValue={water.data.scoreOutOf100}
+                    ringColor="#007aff"
+                    onPress={() => router.push("/water-quality")}
+                  />
+                );
+              })()
+            ) : (
               <EnvCard
                 icon="drop"
                 iconColor="#007aff"
                 label="Water"
-                value={String(water.data.scoreOutOf100)}
-                verdict={verdict}
-                band={band}
-                meta={waterMeta(water.data)}
-                ringValue={water.data.scoreOutOf100}
-                ringColor="#007aff"
-                onPress={() => router.push("/water-quality")}
+                value="—"
+                verdict={water.isLoading ? "Loading" : "Unavailable"}
+                band="warn"
               />
-            );
-          })() : (
-            <EnvCard
-              icon="drop"
-              iconColor="#007aff"
-              label="Water"
-              value="—"
-              verdict={water.isLoading ? "Loading" : "Unavailable"}
-              band="warn"
-            />
-          )}
-        </View>
+            )}
+          </View>
+        ) : null}
       </View>
 
       {weather.data ? (

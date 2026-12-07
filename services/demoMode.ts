@@ -88,10 +88,7 @@ const DEMO_PRODUCER_IDS = [
 
 // Returns nearby producers built from the seed data, sorted by
 // straight-line distance from the supplied coords.
-export function demoNearbyProducers(
-  fromLat: number,
-  fromLng: number,
-): ProducerNearbyRow[] {
+export function demoNearbyProducers(fromLat: number, fromLng: number): ProducerNearbyRow[] {
   return SEED_PRODUCERS.map((s, i) => {
     const dx = (s.lat - fromLat) * 111;
     const dy = (s.lng - fromLng) * 70;
@@ -156,6 +153,7 @@ export const DEMO_SCAN_HISTORY: ScanHistoryRow[] = [
     fat_g: 21.7,
     portions: 1,
     meal: null,
+    logged: false,
   },
   {
     id: "scan-demo-2",
@@ -174,6 +172,7 @@ export const DEMO_SCAN_HISTORY: ScanHistoryRow[] = [
     fat_g: 0.9,
     portions: 1,
     meal: null,
+    logged: false,
   },
   {
     id: "scan-demo-3",
@@ -192,6 +191,7 @@ export const DEMO_SCAN_HISTORY: ScanHistoryRow[] = [
     fat_g: 4.3,
     portions: 1,
     meal: null,
+    logged: false,
   },
 ];
 
@@ -233,7 +233,8 @@ export const DEMO_PHOTO_RESULT: PhotoFoodResult = {
     {
       title: "Home-cook with grass-fed beef from Hartley Farm",
       score: 82,
-      rationale: "Whole-ingredient beef, oven-baked fries, sourdough bun would put this in NOVA 1-2.",
+      rationale:
+        "Whole-ingredient beef, oven-baked fries, sourdough bun would put this in NOVA 1-2.",
     },
     {
       title: "Build it at a market — Borough or Heaton Moor",

@@ -10,9 +10,10 @@ import { usePendingScans, type PendingScan } from "@/store/pendingScans";
 import { bandForScore, colourForBand } from "@/services/scoring";
 
 const VERDICT_LABEL = {
-  real_food: "Real food",
+  real_food: "Minimally processed",
   processed: "Processed",
   ultra_processed: "Ultra-processed",
+  unknown: "Not enough data",
 } as const;
 
 export function PendingScansBanner() {
@@ -56,10 +57,7 @@ function ScanRow({ scan }: { scan: PendingScan }) {
       <View className="flex-1 min-w-0">
         {done && scan.result ? (
           <>
-            <AppText
-              className="text-sub font-sans-semibold text-text-1"
-              numberOfLines={1}
-            >
+            <AppText className="text-sub font-sans-semibold text-text-1" numberOfLines={1}>
               {scan.result.title}
             </AppText>
             <AppText
@@ -72,9 +70,7 @@ function ScanRow({ scan }: { scan: PendingScan }) {
           </>
         ) : error ? (
           <>
-            <AppText className="text-sub font-sans-semibold text-alert">
-              Couldn't analyze
-            </AppText>
+            <AppText className="text-sub font-sans-semibold text-alert">Couldn't analyze</AppText>
             <AppText
               className="text-caption text-text-2"
               style={{ marginTop: 2 }}

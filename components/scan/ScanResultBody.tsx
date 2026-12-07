@@ -10,15 +10,17 @@ import { OffAttribution } from "./OffAttribution";
 import type { TraceScore } from "@/types";
 
 const VERDICT_TITLES: Record<TraceScore["verdict"], string> = {
-  real_food: "Real food.",
+  real_food: "Minimally processed.",
   processed: "Processed food.",
   ultra_processed: "Ultra-processed.",
+  unknown: "Not enough data.",
 };
 
 const VERDICT_LABELS: Record<TraceScore["verdict"], string> = {
   real_food: "Excellent",
   processed: "Decent",
   ultra_processed: "Poor",
+  unknown: "Incomplete",
 };
 
 interface ScanResultBodyProps {
@@ -53,9 +55,9 @@ export function ScanResultBody({ barcode, name, brand, imageUrl, score }: ScanRe
             className="font-mono text-text-2"
             style={{ fontSize: 10, letterSpacing: 0.6, marginTop: 6 }}
           >
-            NOVA <AppText className="font-mono text-food">{score.breakdown.nova.tier}</AppText>{" "}
-            · EFSA additives ·{" "}
-            <AppText className="text-action">Open Food Facts</AppText>
+            NOVA{" "}
+            <AppText className="font-mono text-food">{score.breakdown.nova.tier ?? "?"}</AppText> ·
+            EFSA additives · <AppText className="text-action">Open Food Facts</AppText>
           </AppText>
         </View>
       </View>

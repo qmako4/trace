@@ -48,7 +48,7 @@ function IconImpl({ name, size = 22, color = "#000", strokeWidth = 1.8, style }:
     strokeWidth,
     strokeLinecap: "round" as const,
     strokeLinejoin: "round" as const,
-    fill: "none",
+    fill: "none" as const,
   };
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" style={style}>
@@ -88,12 +88,7 @@ function render(name: IconName, p: CommonProps, color: string) {
     case "check":
       return <Polyline points="20 6 9 17 4 12" {...p} strokeWidth={p.strokeWidth + 0.6} />;
     case "cloud":
-      return (
-        <Path
-          d="M7 17a4 4 0 0 1 0-8 5 5 0 0 1 9.6-1.5A4 4 0 0 1 18 17z"
-          {...p}
-        />
-      );
+      return <Path d="M7 17a4 4 0 0 1 0-8 5 5 0 0 1 9.6-1.5A4 4 0 0 1 18 17z" {...p} />;
     case "drop":
       return <Path d="M12 3s-7 8-7 12a7 7 0 0 0 14 0c0-4-7-12-7-12z" {...p} />;
     case "leaf":

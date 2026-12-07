@@ -9,6 +9,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { Icon } from "@/components/ui/Icon";
 import { AppText } from "@/components/ui/Text";
 import { Button } from "@/components/ui/Button";
+import { FEATURES } from "@/config/features";
 
 export default function Scan() {
   const router = useRouter();
@@ -42,7 +43,8 @@ export default function Scan() {
             Camera access needed
           </AppText>
           <AppText className="text-sub text-text-2 text-center">
-            Trace uses your camera to scan barcodes so we can show how processed a product is and trace it back to source.
+            Trace uses your camera to scan barcodes so we can show how processed a product is and
+            trace it back to source.
           </AppText>
           <Button
             label="Allow camera"
@@ -105,28 +107,36 @@ function ScanOverlay({ onClose }: { onClose: () => void }) {
             <Icon name="close" size={18} color="#fff" strokeWidth={2} />
           </Pressable>
 
-          {/* Mode toggle — current screen is Barcode; tap Photo to switch */}
-          <View
-            className="flex-row rounded-pill p-1"
-            style={{ backgroundColor: "rgba(0,0,0,0.5)" }}
-          >
+          {/* Mode toggle — Photo mode is off for the first release (config/features.ts) */}
+          {FEATURES.photoScan ? (
             <View
-              className="rounded-pill"
-              style={{ backgroundColor: "rgba(255,255,255,0.95)", paddingVertical: 6, paddingHorizontal: 14 }}
+              className="flex-row rounded-pill p-1"
+              style={{ backgroundColor: "rgba(0,0,0,0.5)" }}
             >
-              <AppText className="text-text-1 font-sans-semibold" style={{ fontSize: 12 }}>
-                Barcode
-              </AppText>
+              <View
+                className="rounded-pill"
+                style={{
+                  backgroundColor: "rgba(255,255,255,0.95)",
+                  paddingVertical: 6,
+                  paddingHorizontal: 14,
+                }}
+              >
+                <AppText className="text-text-1 font-sans-semibold" style={{ fontSize: 12 }}>
+                  Barcode
+                </AppText>
+              </View>
+              <Pressable
+                onPress={() => router.push("/photo-scan")}
+                style={{ paddingVertical: 6, paddingHorizontal: 14 }}
+              >
+                <AppText className="text-white font-sans-semibold" style={{ fontSize: 12 }}>
+                  Photo
+                </AppText>
+              </Pressable>
             </View>
-            <Pressable
-              onPress={() => router.push("/photo-scan")}
-              style={{ paddingVertical: 6, paddingHorizontal: 14 }}
-            >
-              <AppText className="text-white font-sans-semibold" style={{ fontSize: 12 }}>
-                Photo
-              </AppText>
-            </Pressable>
-          </View>
+          ) : (
+            <View />
+          )}
 
           <View style={{ width: 36 }} />
         </View>
@@ -141,10 +151,7 @@ function ScanOverlay({ onClose }: { onClose: () => void }) {
               borderColor: "rgba(255,255,255,0.7)",
             }}
           />
-          <AppText
-            className="text-white font-sans-semibold text-center"
-            style={{ marginTop: 18 }}
-          >
+          <AppText className="text-white font-sans-semibold text-center" style={{ marginTop: 18 }}>
             Hold a barcode steady
           </AppText>
         </View>
