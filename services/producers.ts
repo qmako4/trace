@@ -30,7 +30,9 @@ export async function getSavedProducers(userId: string): Promise<ProducerRow[]> 
     .eq("user_id", userId);
   if (error) throw error;
   type Row = { producer_id: string; producers: ProducerRow | null };
-  return ((data ?? []) as Row[]).map((r) => r.producers).filter((p): p is ProducerRow => p !== null);
+  return ((data ?? []) as unknown as Row[])
+    .map((r) => r.producers)
+    .filter((p): p is ProducerRow => p !== null);
 }
 
 export async function toggleSaveProducer(userId: string, producerId: string): Promise<boolean> {

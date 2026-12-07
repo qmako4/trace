@@ -67,6 +67,9 @@ export default function RootLayout() {
             <Stack.Screen name="targets" options={{ presentation: "modal" }} />
             <Stack.Screen name="photo-result" options={{ presentation: "modal" }} />
             <Stack.Screen name="beach-quality" options={{ presentation: "modal" }} />
+            <Stack.Screen name="data-sources" options={{ animation: "slide_from_right" }} />
+            <Stack.Screen name="methodology" options={{ animation: "slide_from_right" }} />
+            <Stack.Screen name="privacy" options={{ animation: "slide_from_right" }} />
           </Stack>
         </QueryClientProvider>
       </SafeAreaProvider>

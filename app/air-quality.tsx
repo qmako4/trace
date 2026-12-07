@@ -1,7 +1,7 @@
 // Air quality detail — hero ring + per-pollutant breakdown.
 // Modal route, opens from tapping the Air card on the home screen.
 
-import { Pressable, ScrollView, View } from "react-native";
+import { Linking, Pressable, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter, Stack } from "expo-router";
 import { useAirQuality } from "@/hooks/useAirQuality";
@@ -11,6 +11,7 @@ import { Icon } from "@/components/ui/Icon";
 import { AppText } from "@/components/ui/Text";
 import { GroupedList } from "@/components/ui/GroupedList";
 import { Pill } from "@/components/ui/Pill";
+import { SourceNote, SOURCES } from "@/components/ui/SourceNote";
 import type { AirQualityResult } from "@/types";
 
 const CATEGORY_COPY: Record<
@@ -20,30 +21,30 @@ const CATEGORY_COPY: Record<
   good: {
     title: "Breathing easy.",
     band: "good",
-    advice: "Air quality is satisfactory. No restrictions for outdoor activity.",
+    advice: "Air pollution is low. Enjoy your usual outdoor activities.",
   },
   moderate: {
     title: "Moderate.",
     band: "warn",
     advice:
-      "OK for most people. Sensitive groups (asthma, COPD, kids, elderly) may notice minor effects on heavy exertion.",
+      "Most people can carry on as normal. If you have a heart or lung condition, check the UK government's health advice for today's level.",
   },
   poor: {
     title: "Poor air.",
     band: "bad",
     advice:
-      "Sensitive groups should reduce prolonged outdoor activity. Consider a mask if outside for long.",
+      "Pollution is raised. If you have a heart or lung condition, or you notice symptoms, check the UK government's health advice.",
   },
   unhealthy: {
     title: "Unhealthy.",
     band: "bad",
     advice:
-      "Everyone may experience health effects. Limit outdoor activity, especially exertion.",
+      "Pollution is high. Check the UK government's health advice, especially if you have a heart or lung condition.",
   },
   hazardous: {
     title: "Hazardous.",
     band: "bad",
-    advice: "Avoid outdoor activity. Wear a fit-tested mask if you must go out.",
+    advice: "Pollution is very high. Check the UK government's health advice for what to do today.",
   },
 };
 
@@ -90,10 +91,7 @@ export default function AirQualityDetail() {
           >
             <Icon name="close" size={16} color="#000" strokeWidth={2.2} />
           </Pressable>
-          <AppText
-            className="font-mono text-text-2"
-            style={{ fontSize: 10, letterSpacing: 0.6 }}
-          >
+          <AppText className="font-mono text-text-2" style={{ fontSize: 10, letterSpacing: 0.6 }}>
             AIR · CURRENT
           </AppText>
           <View style={{ width: 36 }} />
@@ -113,33 +111,6 @@ export default function AirQualityDetail() {
   );
 }
 
-function urgentAirTip(
-  category: AirQualityResult["category"],
-): { title: string; body: string; urgency: "warn" | "bad" } | null {
-  switch (category) {
-    case "poor":
-      return {
-        title: "Take it easy outside today",
-        body: "Don't push hard outside. Walking is fine — skip the run or hard bike ride.",
-        urgency: "warn",
-      };
-    case "unhealthy":
-      return {
-        title: "Stay indoors when you can",
-        body: "Run errands tomorrow if they can wait. Kids, elderly, and anyone with asthma especially.",
-        urgency: "warn",
-      };
-    case "hazardous":
-      return {
-        title: "Don't go outside without a mask",
-        body: "Air is dangerous today. If you must go out, wear an N95 or KN95. Vulnerable people stay home.",
-        urgency: "bad",
-      };
-    default:
-      return null;
-  }
-}
-
 function AirBody({
   data,
   city,
@@ -152,7 +123,6 @@ function AirBody({
   const copy = CATEGORY_COPY[data.category];
   const ringValue = Math.max(0, Math.min(100, 100 - data.aqi));
   const ringColor = copy.band === "good" ? "#64d2ff" : copy.band === "warn" ? "#ff9500" : "#ff3b30";
-  const urgent = urgentAirTip(data.category);
 
   return (
     <ScrollView contentContainerStyle={{ paddingBottom: 60 }}>
@@ -185,10 +155,7 @@ function AirBody({
             </AppText>
           </View>
         </Ring>
-        <View
-          className="flex-row items-center"
-          style={{ gap: 8, marginTop: 10 }}
-        >
+        <View className="flex-row items-center" style={{ gap: 8, marginTop: 10 }}>
           <Pill
             label={data.category[0].toUpperCase() + data.category.slice(1)}
             variant={copy.band}
@@ -217,73 +184,38 @@ function AirBody({
         </View>
       </View>
 
-      {data.category !== "good" ? (
-        <>
-          <SectionLabel text="WHAT YOU CAN DO" />
-          <AirSectionLegend />
-          <View className="px-4" style={{ gap: 8 }}>
-            {urgent ? <UrgentTip {...urgent} /> : null}
-            <AirTip
-              iconName="map"
-              iconColor="#34c759"
-              title="Walk on quieter side streets"
-              body="Pollution is much higher right next to traffic. Just one block over, on a quiet street, it drops by half. Pick the side street when you can."
-              cost="Free"
-              impact={3}
-            />
-            <AirTip
-              iconName="house"
-              iconColor="#64d2ff"
-              title="Keep windows closed in the late afternoon"
-              body="Pollution peaks 4-9pm from rush hour and cooking. Open them in the morning instead, then shut them as the day warms up."
-              cost="Free"
-              impact={2}
-            />
-            <AirTip
-              iconName="bolt"
-              iconColor="#34c759"
-              title="Exercise early in the morning"
-              body="Air is cleanest from 5-9am, before rush hour and cooking peaks. Move outdoor workouts to the morning."
-              cost="Free"
-              impact={1}
-            />
-            <AirTip
-              iconName="user"
-              iconColor="#64d2ff"
-              title="Wear an N95 or KN95 mask outside"
-              body="On bad-air days these block 95% of pollution. Thin paper or cloth masks don't help — make sure it says N95 or KN95."
-              cost="£1-5"
-              impact={3}
-            />
-          </View>
-        </>
-      ) : null}
+      <View className="px-4 mt-3">
+        <Pressable
+          onPress={() => Linking.openURL("https://check-air-quality.service.gov.uk/")}
+          className="bg-grey6 rounded-card px-4 py-3"
+          accessibilityRole="link"
+        >
+          <AppText className="text-sub font-sans-semibold text-action">
+            UK forecast and health advice (GOV.UK)
+          </AppText>
+          <AppText className="text-caption text-text-2" style={{ marginTop: 4 }}>
+            The official Check air quality service, with advice for people with heart or lung
+            conditions.
+          </AppText>
+        </Pressable>
+      </View>
+      <SourceNote sources={[SOURCES.govAirHealth, SOURCES.govAirCheck]} />
 
       <SectionLabel text="POLLUTANTS" />
       {data.pollutants.length > 0 ? (
         <GroupedList>
           {data.pollutants.map((p) => (
-            <View
-              key={p.code}
-              className="flex-row items-center px-4 py-3"
-              style={{ gap: 12 }}
-            >
+            <View key={p.code} className="flex-row items-center px-4 py-3" style={{ gap: 12 }}>
               <View
                 className="bg-white rounded-full items-center justify-center"
                 style={{ width: 28, height: 28, borderWidth: 1.5, borderColor: "#64d2ff" }}
               >
-                <AppText
-                  className="font-sans-bold"
-                  style={{ fontSize: 9, color: "#1f4754" }}
-                >
+                <AppText className="font-sans-bold" style={{ fontSize: 9, color: "#1f4754" }}>
                   {pollutantLabel(p.code)}
                 </AppText>
               </View>
               <View className="flex-1 min-w-0">
-                <AppText
-                  className="text-sub font-sans-semibold text-text-1"
-                  numberOfLines={1}
-                >
+                <AppText className="text-sub font-sans-semibold text-text-1" numberOfLines={1}>
                   {pollutantLabel(p.code)} · {p.value.toFixed(1)} {p.unit}
                 </AppText>
                 <AppText className="text-caption text-text-2" numberOfLines={2}>
@@ -295,9 +227,7 @@ function AirBody({
         </GroupedList>
       ) : (
         <View className="px-4">
-          <AppText className="text-sub text-text-2">
-            No per-pollutant breakdown available.
-          </AppText>
+          <AppText className="text-sub text-text-2">No per-pollutant breakdown available.</AppText>
         </View>
       )}
     </ScrollView>
@@ -318,110 +248,5 @@ function SectionLabel({ text }: { text: string }) {
     >
       {text}
     </AppText>
-  );
-}
-
-interface AirTipProps {
-  iconName: "house" | "user" | "map" | "bolt";
-  iconColor: string;
-  title: string;
-  body: string;
-  cost: string;
-  impact: 1 | 2 | 3;
-}
-
-function AirTip({ iconName, iconColor, title, body, cost, impact }: AirTipProps) {
-  return (
-    <View className="bg-grey6 rounded-card px-4 py-3">
-      <View className="flex-row items-start" style={{ gap: 12 }}>
-        <View
-          className="bg-white rounded-full items-center justify-center"
-          style={{ width: 34, height: 34 }}
-        >
-          <Icon name={iconName} size={18} color={iconColor} strokeWidth={1.8} />
-        </View>
-        <View className="flex-1 min-w-0">
-          <View className="flex-row items-center justify-between" style={{ gap: 8 }}>
-            <AppText className="text-sub font-sans-semibold text-text-1 flex-1">
-              {title}
-            </AppText>
-            <View className="flex-row items-center" style={{ gap: 6 }}>
-              <ImpactDots impact={impact} />
-              <Pill label={cost} />
-            </View>
-          </View>
-          <AppText className="text-caption text-text-2" style={{ marginTop: 4 }}>
-            {body}
-          </AppText>
-        </View>
-      </View>
-    </View>
-  );
-}
-
-function ImpactDots({ impact }: { impact: 1 | 2 | 3 }) {
-  return (
-    <View className="flex-row" style={{ gap: 3 }}>
-      {[1, 2, 3].map((n) => (
-        <View
-          key={n}
-          style={{
-            width: 6,
-            height: 6,
-            borderRadius: 3,
-            backgroundColor: n <= impact ? "#34c759" : "rgba(60,60,67,0.18)",
-          }}
-        />
-      ))}
-    </View>
-  );
-}
-
-function AirSectionLegend() {
-  return (
-    <View className="px-5" style={{ paddingBottom: 10, marginTop: -4 }}>
-      <View className="flex-row items-center" style={{ gap: 6 }}>
-        <ImpactDots impact={3} />
-        <AppText className="text-footnote text-text-3">
-          = bigger impact · free fixes first
-        </AppText>
-      </View>
-    </View>
-  );
-}
-
-function UrgentTip({
-  title,
-  body,
-  urgency,
-}: {
-  title: string;
-  body: string;
-  urgency: "warn" | "bad";
-}) {
-  const bg = urgency === "bad" ? "rgba(255,59,48,0.08)" : "rgba(255,149,0,0.10)";
-  const color = urgency === "bad" ? "#ff3b30" : "#ff9500";
-  return (
-    <View className="rounded-card px-4 py-3" style={{ backgroundColor: bg }}>
-      <View className="flex-row items-start" style={{ gap: 12 }}>
-        <View
-          className="rounded-full items-center justify-center"
-          style={{ width: 34, height: 34, backgroundColor: "#fff" }}
-        >
-          <Icon name="warning" size={18} color={color} strokeWidth={2} />
-        </View>
-        <View className="flex-1 min-w-0">
-          <AppText
-            className="text-sub font-sans-semibold"
-            style={{ color }}
-          >
-            {title}
-          </AppText>
-          <AppText className="text-caption text-text-1" style={{ marginTop: 4 }}>
-            {body}
-          </AppText>
-        </View>
-      </View>
-    </View>
   );
 }

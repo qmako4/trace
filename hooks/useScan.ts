@@ -1,9 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { create } from "zustand";
-import { getProductByBarcode, ProductNotFoundError } from "@/services/openFoodFacts";
+import { getProductByBarcode } from "@/services/openFoodFacts";
 import { calculateTraceScore } from "@/services/scoring";
 import { supabase } from "@/services/supabase";
-import { isDemoMode, DEMO_SCAN_HISTORY, DEMO_TRACE_SCORE } from "@/services/demoMode";
+import { isDemoMode, DEMO_SCAN_HISTORY } from "@/services/demoMode";
 import { useAuth } from "@/store/auth";
 import type { OFFProduct, ScanHistoryRow, TraceScore } from "@/types";
 
@@ -23,30 +23,6 @@ const useDemoHistory = create<DemoHistoryState>((set) => ({
   push: (row) => set((state) => ({ rows: [row, ...state.rows] })),
 }));
 
-function placeholderProduct(barcode: string): OFFProduct {
-  return {
-    code: barcode,
-    product_name: "Sample product",
-    brands: "Demo brand",
-    image_url: null,
-    image_front_url: null,
-    ingredients_text: null,
-    ingredients_n: null,
-    additives_n: 2,
-    additives_tags: [],
-    nova_group: 3,
-    nutriscore_grade: "c",
-    ecoscore_grade: null,
-    countries: "United Kingdom",
-    countries_tags: ["en:united-kingdom"],
-    origins: null,
-    manufacturing_places: null,
-    labels_tags: [],
-    categories_tags: [],
-    nutriments: {},
-  };
-}
-
 export function useScan() {
   const userId = useAuth((s) => s.user?.id);
   const qc = useQueryClient();
@@ -55,26 +31,17 @@ export function useScan() {
   return useMutation<ScanResult, Error, { barcode: string; boughtFrom?: string }>({
     mutationFn: async ({ barcode, boughtFrom }) => {
       // Open Food Facts is keyless — always try the real call first.
-      let product: OFFProduct;
-      let score: TraceScore;
-      try {
-        product = await getProductByBarcode(barcode);
-        score = calculateTraceScore(product, "supermarket");
-      } catch (e) {
-        // In demo mode, fall back to a placeholder so the modal isn't a dead end.
-        if (isDemoMode && e instanceof ProductNotFoundError) {
-          product = placeholderProduct(barcode);
-          score = DEMO_TRACE_SCORE;
-        } else {
-          throw e;
-        }
-      }
+      // An unknown barcode throws ProductNotFoundError; the result screen
+      // shows an honest "not found" state instead of a made-up product.
+      const product: OFFProduct = await getProductByBarcode(barcode);
+      const score: TraceScore = calculateTraceScore(product, "supermarket");
 
-      // Pull nutrition from the OFF product nutriments (per 100g).
+      // Nutrition from the OFF product nutriments. These are per 100 g;
+      // one "portion" is logged as 100 g until serving sizes are added.
       const kcal = product.nutriments["energy-kcal_100g"] ?? null;
       const protein_g = product.nutriments.proteins_100g ?? null;
-      const carbs_g = null; // OFF doesn't have a single carbs field
-      const fat_g = product.nutriments["saturated-fat_100g"] ?? null;
+      const carbs_g = product.nutriments.carbohydrates_100g ?? null;
+      const fat_g = product.nutriments.fat_100g ?? null;
 
       let scanId: string | null = null;
 

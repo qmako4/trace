@@ -21,16 +21,24 @@ export function BreakdownList({ score }: BreakdownListProps) {
     {
       caption: "PROCESSING",
       verdict:
-        score.breakdown.nova.tier === 1
-          ? "Whole food."
-          : score.breakdown.nova.tier === 2
-            ? "Lightly processed."
-            : score.breakdown.nova.tier === 3
-              ? "Processed."
-              : "Ultra-processed.",
+        score.breakdown.nova.tier === null
+          ? "Not enough data."
+          : score.breakdown.nova.tier === 1
+            ? "Whole food."
+            : score.breakdown.nova.tier === 2
+              ? "Lightly processed."
+              : score.breakdown.nova.tier === 3
+                ? "Processed."
+                : "Ultra-processed.",
       status:
-        score.breakdown.nova.tier <= 2 ? "ok" : score.breakdown.nova.tier === 3 ? "warn" : "bad",
-      pill: `NOVA ${score.breakdown.nova.tier}`,
+        score.breakdown.nova.tier === null
+          ? "warn"
+          : score.breakdown.nova.tier <= 2
+            ? "ok"
+            : score.breakdown.nova.tier === 3
+              ? "warn"
+              : "bad",
+      pill: score.breakdown.nova.tier === null ? "NOVA ?" : `NOVA ${score.breakdown.nova.tier}`,
     },
     {
       caption: "ADDITIVES",
@@ -92,11 +100,7 @@ export function BreakdownList({ score }: BreakdownListProps) {
   return (
     <GroupedList>
       {rows.map((r) => (
-        <View
-          key={r.caption}
-          className="flex-row items-center px-4 py-3"
-          style={{ gap: 12 }}
-        >
+        <View key={r.caption} className="flex-row items-center px-4 py-3" style={{ gap: 12 }}>
           <View
             className="rounded-full items-center justify-center bg-white"
             style={{ width: 28, height: 28 }}

@@ -29,6 +29,8 @@ export interface OFFProduct {
     "energy-kcal_100g"?: number;
     sugars_100g?: number;
     salt_100g?: number;
+    fat_100g?: number;
+    carbohydrates_100g?: number;
     "saturated-fat_100g"?: number;
     fiber_100g?: number;
     proteins_100g?: number;
@@ -36,7 +38,7 @@ export interface OFFProduct {
 }
 
 // ─── Trace score ──────────────────────────────────────────────────────
-export type Verdict = "real_food" | "processed" | "ultra_processed";
+export type Verdict = "real_food" | "processed" | "ultra_processed" | "unknown";
 export type ScoreBand = "good" | "warn" | "bad";
 
 export interface TraceScore {
@@ -44,7 +46,7 @@ export interface TraceScore {
   verdict: Verdict;
   explanation: string;
   breakdown: {
-    nova: { tier: 1 | 2 | 3 | 4; score: number };
+    nova: { tier: 1 | 2 | 3 | 4 | null; score: number };
     additives: { count: number; risk: "low" | "medium" | "high"; score: number };
     provenance: { status: "verified" | "unknown" | "imported"; score: number };
     nutrition: { score: number; notes: string };
@@ -206,7 +208,7 @@ export const PRODUCER_TYPE_LABEL: Record<ProducerType, string> = {
   dairy: "Dairy",
   honey: "Honey",
   farmers_market: "Farmers' market",
-  organic_farm: "Organic farm",
+  organic_farm: "Farm shop",
   water_source: "Water source",
   bakery: "Bakery",
 };

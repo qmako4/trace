@@ -1,7 +1,7 @@
 // Frosted glass bottom sheet listing nearby producers, by distance.
 
 import { useMemo, useRef } from "react";
-import { Pressable, View } from "react-native";
+import { Linking, Pressable, View } from "react-native";
 import BottomSheet, { BottomSheetFlatList } from "@gorhom/bottom-sheet";
 import { useRouter } from "expo-router";
 import { Icon } from "@/components/ui/Icon";
@@ -45,9 +45,7 @@ export function NearbySheet({ producers }: NearbySheetProps) {
       handleIndicatorStyle={{ backgroundColor: "rgba(60,60,67,0.3)", width: 36 }}
     >
       <View className="px-5 pb-3 flex-row items-baseline justify-between">
-        <AppText className="text-title-3 font-sans-bold">
-          {producers.length} within reach
-        </AppText>
+        <AppText className="text-title-3 font-sans-bold">{producers.length} within reach</AppText>
         <AppText className="font-mono text-text-2" style={{ fontSize: 10, letterSpacing: 0.6 }}>
           BY DISTANCE
         </AppText>
@@ -59,7 +57,15 @@ export function NearbySheet({ producers }: NearbySheetProps) {
         contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 40, gap: 8 }}
         renderItem={({ item }) => (
           <Pressable
-            onPress={() => router.push({ pathname: "/producer/[id]", params: { id: item.id } })}
+            onPress={() =>
+              // OpenStreetMap places have no Trace detail page yet, so
+              // open them in Apple Maps instead of a page that can't load.
+              item.id.startsWith("osm-")
+                ? Linking.openURL(
+                    `https://maps.apple.com/?q=${encodeURIComponent(item.name)}&ll=${item.lat},${item.lng}`,
+                  )
+                : router.push({ pathname: "/producer/[id]", params: { id: item.id } })
+            }
             className="bg-grey6 rounded-card flex-row items-center px-3 active:opacity-90"
             style={{ height: 72, gap: 12 }}
           >
@@ -70,16 +76,10 @@ export function NearbySheet({ producers }: NearbySheetProps) {
               bg="#fff"
             />
             <View className="flex-1 min-w-0">
-              <AppText
-                className="text-sub font-sans-semibold text-text-1"
-                numberOfLines={1}
-              >
+              <AppText className="text-sub font-sans-semibold text-text-1" numberOfLines={1}>
                 {item.name}
               </AppText>
-              <View
-                className="flex-row items-center"
-                style={{ gap: 6, marginTop: 4 }}
-              >
+              <View className="flex-row items-center" style={{ gap: 6, marginTop: 4 }}>
                 <Pill label={PRODUCER_TYPE_LABEL[item.producer_type]} />
                 {item.verified ? <Pill label="Verified" variant="good" /> : null}
               </View>

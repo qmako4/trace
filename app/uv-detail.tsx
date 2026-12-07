@@ -1,6 +1,6 @@
 // UV + weather detail screen. Hero ring shows current UV; cards
-// surface temperature, peak time, sun-safety tips (ranked, free
-// first), and an urgent banner for very-high / extreme UV.
+// surface temperature, peak time, NHS sun-safety advice (linked), and
+// an urgent banner for very-high / extreme UV.
 
 import { Pressable, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -11,6 +11,7 @@ import { Ring } from "@/components/ui/Ring";
 import { Icon, type IconName } from "@/components/ui/Icon";
 import { AppText } from "@/components/ui/Text";
 import { Pill } from "@/components/ui/Pill";
+import { SourceNote, SOURCES } from "@/components/ui/SourceNote";
 import type { UVBand, WeatherResult } from "@/types";
 
 const BAND_COPY: Record<
@@ -19,50 +20,48 @@ const BAND_COPY: Record<
 > = {
   low: {
     title: "Low UV.",
-    subtitle: "Safe to be outside without sun protection. Burn risk is minimal.",
+    subtitle: "No protection needed for most people. You can safely stay outside.",
     colour: "#34c759",
     band: "good",
   },
   moderate: {
     title: "Moderate UV.",
-    subtitle: "Skin can burn in 30-45 min unprotected. SPF 30 + a hat does the job.",
+    subtitle: "Protection needed. The NHS suggests considering sun protection at UV 3 or higher.",
     colour: "#ffcc00",
     band: "warn",
   },
   high: {
     title: "High UV.",
-    subtitle: "Skin can burn in 15-25 min. SPF 30+, sunglasses, and shade at midday.",
+    subtitle: "Protection needed. Seek shade around midday, cover up and use SPF 30+.",
     colour: "#ff9500",
     band: "warn",
   },
   very_high: {
     title: "Very high UV.",
-    subtitle: "Skin can burn in under 15 min. SPF 50+, cover up, avoid sun 11am-4pm.",
+    subtitle: "Extra protection needed. Spend the middle of the day in shade and cover up.",
     colour: "#ff3b30",
     band: "bad",
   },
   extreme: {
     title: "Extreme UV.",
-    subtitle: "Skin can burn in 5-10 min. Stay indoors midday. Full cover + SPF 50+ if out.",
+    subtitle: "Extra protection needed. Avoid the sun in the middle of the day if you can.",
     colour: "#af52de",
     band: "bad",
   },
 };
 
-function urgentTip(
-  band: UVBand,
-): { title: string; body: string; urgency: "warn" | "bad" } | null {
+function urgentTip(band: UVBand): { title: string; body: string; urgency: "warn" | "bad" } | null {
   if (band === "very_high") {
     return {
       title: "Cover up at midday",
-      body: "Stay out of direct sun between 11am and 4pm if you can. SPF 50+ and shade are the play.",
+      body: "The NHS advises spending time in the shade between 11am and 3pm, covering up and using at least SPF 30.",
       urgency: "warn",
     };
   }
   if (band === "extreme") {
     return {
       title: "Stay indoors at midday",
-      body: "Sun can burn skin in under 10 minutes. If you must be out, full cover (long sleeves, hat, sunglasses) and SPF 50+.",
+      body: "Extra protection is needed at this level. Stay in shade around midday, cover up with clothing, a hat and sunglasses, and use at least SPF 30.",
       urgency: "bad",
     };
   }
@@ -88,10 +87,7 @@ export default function UvDetail() {
           >
             <Icon name="close" size={16} color="#000" strokeWidth={2.2} />
           </Pressable>
-          <AppText
-            className="font-mono text-text-2"
-            style={{ fontSize: 10, letterSpacing: 0.6 }}
-          >
+          <AppText className="font-mono text-text-2" style={{ fontSize: 10, letterSpacing: 0.6 }}>
             SUN · WEATHER
           </AppText>
           <View style={{ width: 36 }} />
@@ -182,7 +178,11 @@ function UvBody({
       <SectionLabel text="WEATHER NOW" />
       <View className="px-4">
         <View className="bg-grey6 rounded-card px-4 py-3" style={{ gap: 10 }}>
-          <WeatherStat label="Temperature" value={`${Math.round(data.tempC)}°C`} sub={`Feels like ${Math.round(data.feelsLikeC)}°C`} />
+          <WeatherStat
+            label="Temperature"
+            value={`${Math.round(data.tempC)}°C`}
+            sub={`Feels like ${Math.round(data.feelsLikeC)}°C`}
+          />
           <Separator />
           <WeatherStat label="Sky" value={data.conditionLabel} sub={null} />
           <Separator />
@@ -192,106 +192,47 @@ function UvBody({
         </View>
       </View>
 
-      {data.uvBand !== "low" ? (
-        <>
-          <SectionLabel text="WHY THIS MATTERS" />
-          <View className="px-4" style={{ gap: 8 }}>
-            <FactCard
-              title="Damage adds up over your life"
-              body="Just 5 bad sunburns before age 20 doubles your skin cancer risk later. Childhood burns matter most — every burn after that adds to the total."
-            />
-            <FactCard
-              title="Most skin aging is sun damage"
-              body="Up to 90% of wrinkles, age spots, and texture changes come from UV — not just getting older. Sunscreen is the cheapest anti-aging product on the market."
-            />
-            <FactCard
-              title="Your eyes get damaged too"
-              body="UV builds up in your eyes over decades. Cataracts and vision loss are directly linked to lifelong sun exposure. Wraparound sunglasses help most."
-            />
-            <FactCard
-              title="A tan is also damage"
-              body="There's no such thing as a 'healthy tan.' Your skin only goes brown when its DNA has been hit by UV. The colour is the bruise."
-            />
-          </View>
-        </>
-      ) : null}
-
-      <SectionLabel text="WHAT YOU CAN DO" />
-      <SunSectionLegend />
+      <SectionLabel text="NHS SUN SAFETY ADVICE" />
       <View className="px-4" style={{ gap: 8 }}>
         {urgent ? <UrgentTip {...urgent} /> : null}
         <SunTip
           iconName="house"
           iconColor="#34c759"
-          title="Stay in shade between 11am and 4pm"
-          body="UV peaks in the middle of the day. Even just sitting in shade cuts your exposure by 50%."
-          cost="Free"
-          impact={3}
+          title="Spend time in the shade from 11am to 3pm"
+          body="That's when the sun is strongest in the UK, from March to October."
         />
         <SunTip
           iconName="user"
           iconColor="#34c759"
-          title="Cover up — hat, long sleeves, sunglasses"
-          body="A wide-brimmed hat and light long-sleeves beat any sunscreen. Wraparound sunglasses protect your eyes from cataracts long-term."
-          cost="Free if you have them"
-          impact={3}
+          title="Cover up with clothing and sunglasses"
+          body="A wide-brimmed hat, a long-sleeved top and sunglasses with wraparound lenses or wide arms."
         />
         <SunTip
           iconName="drop"
           iconColor="#007aff"
-          title="Sunscreen SPF 30+ on exposed skin"
-          body="Apply 20 min before going out. Reapply every 2 hours, after swimming, or heavy sweating. Don't forget ears, neck, tops of feet."
-          cost="£5-15"
-          impact={3}
-        />
-        <SunTip
-          iconName="scan"
-          iconColor="#ff9500"
-          title="Scan your sunscreen before you buy"
-          body="Many sunscreens contain oxybenzone, octinoxate, or other ingredients flagged as hormone disruptors or coral-reef harmful. Use the Scan tab on the bottle in the shop to see what's in it."
-          cost="Free"
-          impact={2}
+          title="Use at least SPF 30 and 4-star UVA"
+          body="Use enough, and reapply often: after swimming, towel drying or sweating, and every 2 hours."
         />
         <SunTip
           iconName="info"
-          iconColor="#34c759"
-          title="Reapply sunscreen every 2 hours"
-          body="One morning application isn't enough — sunscreen rubs off, sweats off, and breaks down in the sun. Set a phone timer."
-          cost="Free if you have it"
-          impact={2}
-        />
-        <SunTip
-          iconName="leaf"
-          iconColor="#34c759"
-          title="Want colour? Use fake tan instead"
-          body="A 'real' tan is your skin's DNA being damaged. Self-tanner gives you the same look without the damage. Good brands look natural — no orange palms."
-          cost="£8-20"
-          impact={2}
+          iconColor="#ff9500"
+          title="Take extra care with children"
+          body="Keep babies under 6 months out of direct strong sunlight."
         />
       </View>
+      <SourceNote sources={[SOURCES.nhsSun, SOURCES.epaUvIndex]} />
     </ScrollView>
   );
 }
 
-function WeatherStat({
-  label,
-  value,
-  sub,
-}: {
-  label: string;
-  value: string;
-  sub: string | null;
-}) {
+function WeatherStat({ label, value, sub }: { label: string; value: string; sub: string | null }) {
   return (
     <View className="flex-row items-center justify-between">
       <AppText className="text-sub text-text-2">{label}</AppText>
       <View className="items-end">
         <AppText className="text-sub font-sans-semibold text-text-1">{value}</AppText>
         {sub ? (
-          <AppText
-            className="font-mono text-text-3"
-            style={{ fontSize: 10, letterSpacing: 0.4 }}
-          >
+          <AppText className="font-mono text-text-3" style={{ fontSize: 10, letterSpacing: 0.4 }}>
             {sub}
           </AppText>
         ) : null}
@@ -321,29 +262,14 @@ function SectionLabel({ text }: { text: string }) {
   );
 }
 
-function SunSectionLegend() {
-  return (
-    <View className="px-5" style={{ paddingBottom: 10, marginTop: -4 }}>
-      <View className="flex-row items-center" style={{ gap: 6 }}>
-        <ImpactDots impact={3} />
-        <AppText className="text-footnote text-text-3">
-          = bigger impact · free fixes first
-        </AppText>
-      </View>
-    </View>
-  );
-}
-
 interface SunTipProps {
   iconName: IconName;
   iconColor: string;
   title: string;
   body: string;
-  cost: string;
-  impact: 1 | 2 | 3;
 }
 
-function SunTip({ iconName, iconColor, title, body, cost, impact }: SunTipProps) {
+function SunTip({ iconName, iconColor, title, body }: SunTipProps) {
   return (
     <View className="bg-grey6 rounded-card px-4 py-3">
       <View className="flex-row items-start" style={{ gap: 12 }}>
@@ -354,59 +280,12 @@ function SunTip({ iconName, iconColor, title, body, cost, impact }: SunTipProps)
           <Icon name={iconName} size={18} color={iconColor} strokeWidth={1.8} />
         </View>
         <View className="flex-1 min-w-0">
-          <View className="flex-row items-center justify-between" style={{ gap: 8 }}>
-            <AppText className="text-sub font-sans-semibold text-text-1 flex-1">
-              {title}
-            </AppText>
-            <View className="flex-row items-center" style={{ gap: 6 }}>
-              <ImpactDots impact={impact} />
-              <Pill label={cost} />
-            </View>
-          </View>
-          <AppText className="text-caption text-text-2" style={{ marginTop: 4 }}>
-            {body}
-          </AppText>
-        </View>
-      </View>
-    </View>
-  );
-}
-
-function FactCard({ title, body }: { title: string; body: string }) {
-  return (
-    <View className="bg-grey6 rounded-card px-4 py-3">
-      <View className="flex-row items-start" style={{ gap: 12 }}>
-        <View
-          className="bg-white rounded-full items-center justify-center"
-          style={{ width: 34, height: 34 }}
-        >
-          <Icon name="info" size={18} color="#ff9500" strokeWidth={1.8} />
-        </View>
-        <View className="flex-1 min-w-0">
           <AppText className="text-sub font-sans-semibold text-text-1">{title}</AppText>
           <AppText className="text-caption text-text-2" style={{ marginTop: 4 }}>
             {body}
           </AppText>
         </View>
       </View>
-    </View>
-  );
-}
-
-function ImpactDots({ impact }: { impact: 1 | 2 | 3 }) {
-  return (
-    <View className="flex-row" style={{ gap: 3 }}>
-      {[1, 2, 3].map((n) => (
-        <View
-          key={n}
-          style={{
-            width: 6,
-            height: 6,
-            borderRadius: 3,
-            backgroundColor: n <= impact ? "#34c759" : "rgba(60,60,67,0.18)",
-          }}
-        />
-      ))}
     </View>
   );
 }

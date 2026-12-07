@@ -6,11 +6,10 @@
 //     of São Paulo (2019). Adopted by FAO, WHO and multiple national
 //     health bodies. Open Food Facts auto-derives the NOVA group from
 //     the ingredient list.
-//   15% Additive count and EFSA risk
+//   30% Additive count and EFSA risk
 //     EFSA — European Food Safety Authority (efsa.europa.eu) publishes
 //     official EU safety opinions per additive. OFF cross-references its
 //     additives_tags against EFSA opinions.
-//   15% Ingredient quality (proxied by NOVA + additive density here)
 //   10% Provenance — boosted when the product is sourced from a
 //        verified local producer (passed in via `source`).
 //   10% Nutrient density — sugar/salt/sat-fat/fibre/protein per 100g
@@ -71,9 +70,7 @@ function scoreFromAdditives(product: OFFProduct): {
   // For cosmetics, ingredient string is the better signal (additives_n
   // mostly empty). Scan for flagged ingredients in plain text.
   const ingredientsLower = (product.ingredients_text ?? "").toLowerCase();
-  const cosmeticHits = COSMETIC_CONCERNS.filter((c) =>
-    ingredientsLower.includes(c),
-  ).length;
+  const cosmeticHits = COSMETIC_CONCERNS.filter((c) => ingredientsLower.includes(c)).length;
 
   const totalHits = highRiskHits + cosmeticHits;
 
@@ -86,8 +83,7 @@ function scoreFromAdditives(product: OFFProduct): {
     risk = "low";
   }
 
-  const score =
-    risk === "low" ? 95 : risk === "medium" ? 65 : Math.max(15, 50 - totalHits * 10);
+  const score = risk === "low" ? 95 : risk === "medium" ? 65 : Math.max(15, 50 - totalHits * 10);
 
   return { score, risk, count: count + cosmeticHits };
 }
@@ -99,11 +95,31 @@ function scoreFromProvenance(
   if (source === "producer") {
     return { score: 100, status: "verified" };
   }
-  const tags = product.countries_tags ?? [];
-  if (tags.length === 0) {
+  // Provenance comes from where the product or its ingredients were
+  // made (OFF `origins` / `manufacturing_places`), never from
+  // `countries_tags`, which only lists where it is sold.
+  const where = [product.origins, product.manufacturing_places]
+    .filter((v): v is string => Boolean(v && v.trim()))
+    .join(" ")
+    .toLowerCase();
+  if (!where) {
     return { score: 50, status: "unknown" };
   }
-  const isUK = tags.some((t) => t === "en:united-kingdom" || t === "en:uk");
+  const ukWords = [
+    "united kingdom",
+    "uk",
+    "u.k.",
+    "great britain",
+    "britain",
+    "british",
+    "england",
+    "scotland",
+    "wales",
+    "northern ireland",
+  ];
+  const isUK = ukWords.some((w) =>
+    new RegExp(`(^|[^a-z])${w.replace(/\./g, "\\.")}([^a-z]|$)`).test(where),
+  );
   if (isUK) {
     return { score: 85, status: "verified" };
   }
@@ -165,6 +181,7 @@ function readCertifications(product: OFFProduct): string[] {
 }
 
 function verdictFor(nova: 1 | 2 | 3 | 4 | null): TraceScore["verdict"] {
+  if (nova === null) return "unknown";
   if (nova === 4) return "ultra_processed";
   if (nova === 3) return "processed";
   return "real_food";
@@ -173,15 +190,16 @@ function verdictFor(nova: 1 | 2 | 3 | 4 | null): TraceScore["verdict"] {
 function explanationFor(score: TraceScore): string {
   const parts: string[] = [];
   const v = score.verdict;
-  if (v === "real_food") parts.push("Real food.");
+  if (v === "real_food") parts.push("Minimally processed.");
   else if (v === "processed") parts.push("Processed.");
-  else parts.push("Ultra-processed.");
+  else if (v === "ultra_processed") parts.push("Ultra-processed.");
+  else parts.push("Processing level unknown.");
 
   if (score.breakdown.additives.count > 0) {
     parts.push(`${score.breakdown.additives.count} additives`);
   }
   if (score.breakdown.provenance.status === "verified") {
-    parts.push("UK provenance");
+    parts.push("Made in the UK (per label)");
   } else if (score.breakdown.provenance.status === "imported") {
     parts.push("imported");
   }
@@ -195,21 +213,16 @@ export function calculateTraceScore(
   product: OFFProduct,
   source?: "supermarket" | "producer",
 ): TraceScore {
-  const novaTier = (product.nova_group ?? 3) as 1 | 2 | 3 | 4;
-  const nova = { tier: novaTier, score: scoreFromNova(product.nova_group) };
+  const nova = { tier: product.nova_group ?? null, score: scoreFromNova(product.nova_group) };
   const additives = scoreFromAdditives(product);
   const provenance = scoreFromProvenance(product, source);
   const nutrition = scoreFromNutrition(product);
   const certifications = readCertifications(product);
 
-  // Weighted total — ingredient-quality slot folds into NOVA+additives
-  // (50% + 15%) since OFF's ingredient parsing already drives both.
+  // Weighted total. The additive signal is weighted once (30%); earlier
+  // versions added it twice under an "ingredient quality" label.
   const weighted =
-    nova.score * 0.5 +
-    additives.score * 0.15 +
-    additives.score * 0.15 + // ingredient quality proxy
-    provenance.score * 0.1 +
-    nutrition.score * 0.1;
+    nova.score * 0.5 + additives.score * 0.3 + provenance.score * 0.1 + nutrition.score * 0.1;
 
   const score: TraceScore = {
     score: Math.round(weighted),

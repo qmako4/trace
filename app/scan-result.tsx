@@ -3,9 +3,10 @@
 // taps 'Log to today' to count it toward daily totals.
 
 import { useEffect, useRef, useState } from "react";
-import { View } from "react-native";
+import { Linking, Pressable, View } from "react-native";
 import { useLocalSearchParams, useRouter, Stack } from "expo-router";
 import { useScan } from "@/hooks/useScan";
+import { ProductNotFoundError } from "@/services/openFoodFacts";
 import { useLogScan } from "@/hooks/useLogScan";
 import { AppText } from "@/components/ui/Text";
 import { ScanResultHeader } from "@/components/scan/ScanResultHeader";
@@ -42,13 +43,33 @@ export default function ScanResult() {
       {scan.isPending || !scan.data ? (
         <View className="flex-1 items-center justify-center px-7" style={{ gap: 10 }}>
           <AppText className="text-title-3 font-sans-semibold">
-            {scan.isError ? "Couldn't find this product" : "Tracing…"}
+            {scan.isError
+              ? scan.error instanceof ProductNotFoundError
+                ? "We don't know this product yet"
+                : "Couldn't look this up"
+              : "Tracing…"}
           </AppText>
           <AppText className="text-sub text-text-2 text-center">
             {scan.isError
-              ? (scan.error?.message ?? "Try a different barcode.")
+              ? scan.error instanceof ProductNotFoundError
+                ? "It isn't in Open Food Facts, the open database Trace uses. You can add it there so everyone can see it."
+                : "Check your connection and try again."
               : "Looking up the ingredients, additives and provenance."}
           </AppText>
+          {scan.error instanceof ProductNotFoundError && barcode ? (
+            <Pressable
+              onPress={() =>
+                Linking.openURL(
+                  `https://world.openfoodfacts.org/cgi/product.pl?type=add&code=${encodeURIComponent(barcode)}`,
+                )
+              }
+              style={{ marginTop: 6 }}
+            >
+              <AppText className="text-sub text-action font-sans-semibold">
+                Add it on Open Food Facts
+              </AppText>
+            </Pressable>
+          ) : null}
         </View>
       ) : (
         <ScanResultBody

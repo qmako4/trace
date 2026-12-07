@@ -1,7 +1,7 @@
 // Bottom tab bar — flat 84px, white/translucent with top divider, 5 tabs.
 // Scan sits centre and is elevated above the bar per the brief.
 
-import { Pressable, View, Platform } from "react-native";
+import { Pressable, View, Platform, type GestureResponderEvent } from "react-native";
 import { Tabs, useRouter } from "expo-router";
 import { Icon, type IconName } from "@/components/ui/Icon";
 import { AppText } from "@/components/ui/Text";
@@ -31,7 +31,7 @@ function TabIcon({ name, label, focused }: TabIconProps) {
   );
 }
 
-function ScanTabButton({ onPress }: { onPress?: () => void }) {
+function ScanTabButton({ onPress }: { onPress?: (e: GestureResponderEvent) => void }) {
   const router = useRouter();
   return (
     <View className="flex-1 items-center" style={{ marginTop: -22 }}>
@@ -94,9 +94,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="saved"
         options={{
-          tabBarIcon: ({ focused }) => (
-            <TabIcon name="bookmark" label="Saved" focused={focused} />
-          ),
+          tabBarIcon: ({ focused }) => <TabIcon name="bookmark" label="Saved" focused={focused} />,
         }}
       />
       <Tabs.Screen
