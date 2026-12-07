@@ -46,7 +46,7 @@ the demo AQI; without R2 the producer photos fall back to a placeholder.
 ### 1. Supabase
 
 1. Create a project at [supabase.com](https://supabase.com).
-2. In SQL Editor, run `supabase/migrations/0001_init.sql` (or use the Supabase CLI: `supabase db push`).
+2. In SQL Editor, run every file in `supabase/migrations/` in order (or use the Supabase CLI: `supabase db push`).
 3. Project Settings → API → copy:
    - Project URL → `EXPO_PUBLIC_SUPABASE_URL`
    - `anon` public key → `EXPO_PUBLIC_SUPABASE_ANON_KEY`
@@ -105,7 +105,20 @@ This:
 3. Uploads to R2 under `producers/{slug}/hero.jpg`.
 4. Upserts the 12 producers into Supabase with R2 URLs in `photo_urls`.
 
-### 6. Run the app
+### 6. Import Open Food Facts
+
+Barcode lookups read from our own copy of Open Food Facts first. After
+applying the migrations (including `0003` and `0004`):
+
+```bash
+npm run import-off -- --full    # first fill (UK products by default)
+npm run import-off -- --delta   # daily updates
+```
+
+See [docs/OPEN_FOOD_FACTS_MIRROR.md](docs/OPEN_FOOD_FACTS_MIRROR.md) for flags,
+scheduling and the ODbL obligations.
+
+### 7. Run the app
 
 ```bash
 npm run ios     # iOS simulator
@@ -136,7 +149,8 @@ services/            external integrations
   supabase.ts        Supabase client (anon key)
   r2.ts              R2 S3-compatible client (SERVER-SIDE ONLY)
   imageCache.ts      R2 public URL helpers (client-safe)
-  openFoodFacts.ts   product lookup by barcode
+  openFoodFacts.ts   product lookup by barcode (local OFF copy → live API)
+  offRecord.ts       OFF export record ↔ off_products row mapping
   airQuality.ts      Google Air Quality API
   waterQuality.ts    postcodes.io + static UK water company table
   producers.ts       Supabase queries

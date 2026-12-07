@@ -106,3 +106,30 @@ export interface SavedLocationRow {
   lng: number | null;
   created_at: string;
 }
+
+// Local copy of Open Food Facts — mirrors supabase/migrations/0004_off_products.sql.
+// ODbL-licensed data: keep it separate from user tables.
+export interface OffProductRow {
+  code: string;
+  source: "off";
+  product_name: string | null;
+  brands: string | null;
+  image_url: string | null;
+  image_front_url: string | null;
+  ingredients_text: string | null;
+  ingredients_n: number | null;
+  additives_n: number | null;
+  additives_tags: string[];
+  nova_group: 1 | 2 | 3 | 4 | null;
+  nutriscore_grade: string | null;
+  ecoscore_grade: string | null;
+  countries: string | null;
+  countries_tags: string[];
+  origins: string | null;
+  manufacturing_places: string | null;
+  labels_tags: string[];
+  categories_tags: string[];
+  nutriments: Record<string, number>;
+  off_last_modified: string | null;
+  imported_at: string;
+}

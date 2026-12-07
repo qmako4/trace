@@ -6,6 +6,7 @@ import { AppText } from "@/components/ui/Text";
 import { Icon } from "@/components/ui/Icon";
 import { HeroRing } from "./HeroRing";
 import { BreakdownList } from "./BreakdownList";
+import { OffAttribution } from "./OffAttribution";
 import type { TraceScore } from "@/types";
 
 const VERDICT_TITLES: Record<TraceScore["verdict"], string> = {
@@ -63,6 +64,8 @@ export function ScanResultBody({ barcode, name, brand, imageUrl, score }: ScanRe
 
       <SectionLabel text="BREAKDOWN" />
       <BreakdownList score={score} />
+
+      <OffAttribution barcode={barcode} />
     </ScrollView>
   );
 }
