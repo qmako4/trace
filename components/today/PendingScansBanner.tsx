@@ -8,6 +8,7 @@ import { Icon } from "@/components/ui/Icon";
 import { AppText } from "@/components/ui/Text";
 import { usePendingScans, type PendingScan } from "@/store/pendingScans";
 import { bandForScore, colourForBand } from "@/services/scoring";
+import { elevation } from "@/components/ui/elevation";
 
 const VERDICT_LABEL = {
   real_food: "Real food",
@@ -45,8 +46,8 @@ function ScanRow({ scan }: { scan: PendingScan }) {
     <Pressable
       onPress={onTap}
       disabled={scan.status === "analyzing"}
-      className="bg-grey6 rounded-card flex-row items-center p-3 active:opacity-90"
-      style={{ gap: 12 }}
+      className="bg-white rounded-card flex-row items-center p-3 active:opacity-90"
+      style={[{ gap: 12 }, elevation.card]}
     >
       <Image
         source={{ uri: scan.imageUri }}

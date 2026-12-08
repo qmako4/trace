@@ -9,11 +9,13 @@ import { Icon } from "@/components/ui/Icon";
 import { AppText } from "@/components/ui/Text";
 import { Button } from "@/components/ui/Button";
 import { useDailyTargets, useSaveTargets } from "@/hooks/useDailyTargets";
+import { useRequireAccount } from "@/hooks/useRequireAccount";
 
 export default function Targets() {
   const router = useRouter();
   const targets = useDailyTargets();
   const save = useSaveTargets();
+  const requireAccount = useRequireAccount();
 
   const [kcal, setKcal] = useState("");
   const [protein, setProtein] = useState("");
@@ -32,6 +34,7 @@ export default function Targets() {
   }, [targets.data]);
 
   async function onSave() {
+    if (!requireAccount("to save your daily targets")) return;
     await save.mutateAsync({
       kcal: parseInt(kcal, 10) || 2000,
       protein_g: parseInt(protein, 10) || 100,

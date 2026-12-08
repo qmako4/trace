@@ -16,6 +16,7 @@ import {
 } from "@expo-google-fonts/inter";
 import { SourceSerif4_500Medium_Italic } from "@expo-google-fonts/source-serif-4";
 import { useSessionListener } from "@/hooks/useSession";
+import { AccountPromptSheet } from "@/components/ui/AccountPromptSheet";
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
@@ -55,7 +56,7 @@ export default function RootLayout() {
           <Stack screenOptions={{ headerShown: false }}>
             <Stack.Screen name="index" />
             <Stack.Screen name="(onboarding)" />
-            <Stack.Screen name="(auth)" />
+            <Stack.Screen name="(auth)" options={{ presentation: "modal" }} />
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="producer/[id]" options={{ animation: "slide_from_right" }} />
             <Stack.Screen name="scan-result" options={{ presentation: "modal" }} />
@@ -68,6 +69,7 @@ export default function RootLayout() {
             <Stack.Screen name="photo-result" options={{ presentation: "modal" }} />
             <Stack.Screen name="beach-quality" options={{ presentation: "modal" }} />
           </Stack>
+          <AccountPromptSheet />
         </QueryClientProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>

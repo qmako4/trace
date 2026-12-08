@@ -16,7 +16,7 @@ function TabIcon({ name, label, focused }: TabIconProps) {
   const colour = focused ? "#007aff" : "rgba(60,60,67,0.6)";
   return (
     <View className="items-center justify-center" style={{ gap: 4, paddingTop: 8 }}>
-      <Icon name={name} size={26} color={colour} strokeWidth={1.5} />
+      <Icon name={name} size={26} color={colour} strokeWidth={focused ? 1.9 : 1.5} />
       <AppText
         style={{
           fontFamily: focused ? "Inter_600SemiBold" : "Inter_500Medium",
@@ -40,19 +40,25 @@ function ScanTabButton({ onPress }: { onPress?: () => void }) {
           onPress?.(e);
           router.push("/(tabs)/scan");
         }}
-        className="items-center justify-center"
-        style={{
-          width: 60,
-          height: 60,
-          borderRadius: 30,
-          backgroundColor: "#000",
-          shadowColor: "#000",
-          shadowOpacity: 0.18,
-          shadowOffset: { width: 0, height: 6 },
-          shadowRadius: 14,
-        }}
+        accessibilityLabel="Scan"
+        style={({ pressed }) => ({
+          alignItems: "center",
+          justifyContent: "center",
+          width: 62,
+          height: 62,
+          borderRadius: 31,
+          backgroundColor: "#111",
+          borderWidth: 4,
+          borderColor: "#fff",
+          transform: [{ scale: pressed ? 0.94 : 1 }],
+          shadowColor: "#34c759",
+          shadowOpacity: 0.45,
+          shadowOffset: { width: 0, height: 8 },
+          shadowRadius: 16,
+          elevation: 8,
+        })}
       >
-        <Icon name="scan" size={26} color="#fff" strokeWidth={1.8} />
+        <Icon name="scan" size={26} color="#34c759" strokeWidth={2} />
       </Pressable>
     </View>
   );
@@ -65,11 +71,15 @@ export default function TabsLayout() {
         headerShown: false,
         tabBarShowLabel: false,
         tabBarStyle: {
-          backgroundColor: Platform.OS === "ios" ? "rgba(249,249,251,0.92)" : "#fff",
-          borderTopColor: "rgba(60,60,67,0.18)",
-          borderTopWidth: 0.5,
+          backgroundColor: "#fff",
+          borderTopWidth: 0,
           height: 84,
           paddingTop: 0,
+          shadowColor: "#0b1a33",
+          shadowOpacity: Platform.OS === "ios" ? 0.06 : 0,
+          shadowRadius: 12,
+          shadowOffset: { width: 0, height: -4 },
+          elevation: 12,
         },
       }}
     >

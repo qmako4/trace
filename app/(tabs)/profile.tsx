@@ -9,6 +9,8 @@ import { AppText } from "@/components/ui/Text";
 import { GroupedList } from "@/components/ui/GroupedList";
 import { Row } from "@/components/ui/Row";
 import { Icon } from "@/components/ui/Icon";
+import { GuestCallout } from "@/components/ui/GuestCallout";
+import { elevation } from "@/components/ui/elevation";
 
 export default function Profile() {
   const router = useRouter();
@@ -25,30 +27,41 @@ export default function Profile() {
     } else {
       await supabase.auth.signOut();
     }
-    router.replace("/(onboarding)/welcome");
+    // Stay in the app as a guest rather than bouncing to onboarding.
+    router.replace("/(tabs)/trace");
   }
 
   return (
-    <SafeAreaView edges={["top"]} className="flex-1 bg-white">
+    <SafeAreaView edges={["top"]} className="flex-1 bg-[#f2f3f7]">
       <ScrollView contentContainerStyle={{ paddingBottom: 120 }}>
         <View className="px-5 pt-3">
           <AppText variant="largeTitle">Profile</AppText>
         </View>
 
-        <View className="px-5 pt-6 pb-4 items-center" style={{ gap: 12 }}>
-          <View
-            className="bg-grey4 rounded-full items-center justify-center"
-            style={{ width: 88, height: 88 }}
-          >
-            <AppText className="font-sans-bold" style={{ fontSize: 32, color: "#000" }}>
-              {initial}
-            </AppText>
+        {user ? (
+          <View className="px-5 pt-6 pb-4 items-center" style={{ gap: 12 }}>
+            <View
+              className="rounded-full items-center justify-center"
+              style={[
+                { width: 88, height: 88, backgroundColor: "#34c759", borderWidth: 4, borderColor: "#fff" },
+                elevation.raised,
+              ]}
+            >
+              <AppText className="font-sans-bold" style={{ fontSize: 32, color: "#fff" }}>
+                {initial}
+              </AppText>
+            </View>
+            <AppText className="text-title-3 font-sans-semibold">{user.email}</AppText>
+            <AppText className="text-caption text-text-2">Member since {memberSince(user.created_at)}</AppText>
           </View>
-          <AppText className="text-title-3 font-sans-semibold">
-            {user?.email ?? "Not signed in"}
-          </AppText>
-          <AppText className="text-caption text-text-2">Member since {memberSince(user?.created_at)}</AppText>
-        </View>
+        ) : (
+          <View style={{ paddingTop: 20, paddingBottom: 12 }}>
+            <GuestCallout
+              title="You're browsing as a guest"
+              body="Everything here works without an account. Create one to save producers, keep your scan history and set personal targets."
+            />
+          </View>
+        )}
 
         <View className="pt-2" style={{ gap: 16 }}>
           <SectionLabel text="TRACKING" />
@@ -101,16 +114,18 @@ export default function Profile() {
             </Pressable>
           </GroupedList>
 
+          {user ? (
           <View className="px-4 pt-4">
             <Pressable
               onPress={onSignOut}
-              className="bg-grey6 rounded-card flex-row items-center justify-center py-4 active:opacity-80"
-              style={{ gap: 8 }}
+              className="bg-white rounded-card flex-row items-center justify-center py-4 active:opacity-80"
+              style={[{ gap: 8 }, elevation.card]}
             >
               <Icon name="close" size={16} color="#ff3b30" strokeWidth={2} />
               <AppText className="text-headline font-sans-semibold text-alert">Sign out</AppText>
             </Pressable>
           </View>
+          ) : null}
         </View>
       </ScrollView>
     </SafeAreaView>

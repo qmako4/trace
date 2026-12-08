@@ -3,6 +3,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter, Stack } from "expo-router";
 import { useProducer, useToggleSaveProducer, useSavedProducersList } from "@/hooks/useProducers";
 import { AppText } from "@/components/ui/Text";
+import { useRequireAccount } from "@/hooks/useRequireAccount";
 import { Pill } from "@/components/ui/Pill";
 import { Button } from "@/components/ui/Button";
 import { ProducerHero } from "@/components/producer/ProducerHero";
@@ -17,6 +18,7 @@ export default function ProducerDetail() {
   const producer = useProducer(id);
   const saved = useSavedProducersList();
   const toggle = useToggleSaveProducer();
+  const requireAccount = useRequireAccount();
 
   const isSaved = saved.data?.some((p) => p.id === id) ?? false;
 
@@ -46,7 +48,7 @@ export default function ProducerDetail() {
           photoUrl={p.photo_urls?.[0] ?? null}
           isSaved={isSaved}
           onBack={() => router.back()}
-          onToggleSave={() => toggle.mutate(p.id)}
+          onToggleSave={() => requireAccount("to save producers", () => toggle.mutate(p.id))}
         />
 
         <View className="px-5 pt-5">

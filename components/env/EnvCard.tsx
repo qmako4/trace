@@ -2,10 +2,11 @@
 // word colours per band (good/warn/bad), and the optional mini ring
 // goes top-right.
 
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
 import { Icon, type IconName } from "@/components/ui/Icon";
 import { Ring } from "@/components/ui/Ring";
 import { AppText } from "@/components/ui/Text";
+import { Card } from "@/components/ui/Card";
 
 export type EnvVerdict = "good" | "warn" | "bad";
 
@@ -43,11 +44,7 @@ export function EnvCard({
   className,
 }: EnvCardProps) {
   return (
-    <Pressable
-      onPress={onPress}
-      className={`bg-grey6 rounded-card p-4 active:opacity-90 ${className ?? ""}`}
-      style={{ minHeight: 134 }}
-    >
+    <Card onPress={onPress} className={`p-4 ${className ?? ""}`} style={{ minHeight: 134 }}>
       <View className="flex-row items-center" style={{ gap: 8 }}>
         <Icon name={icon} size={22} color={iconColor} strokeWidth={1.8} />
         <AppText className="text-caption font-sans-semibold text-text-1">{label}</AppText>
@@ -81,6 +78,6 @@ export function EnvCard({
           {meta}
         </AppText>
       ) : null}
-    </Pressable>
+    </Card>
   );
 }

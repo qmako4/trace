@@ -2,10 +2,11 @@
 // real-food %, and verified % for the day. Taps through to the
 // Targets editor. Designed to live above the env grid.
 
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
 import { Ring } from "@/components/ui/Ring";
 import { Icon } from "@/components/ui/Icon";
 import { AppText } from "@/components/ui/Text";
+import { Card } from "@/components/ui/Card";
 import { useTodaySummary } from "@/hooks/useTodaySummary";
 import { useDailyTargets } from "@/hooks/useDailyTargets";
 
@@ -28,10 +29,7 @@ export function TodayCard({ onPress }: TodayCardProps) {
 
   // Ring colours: blue for calories, food-green for real-food, orange-producer for verified
   return (
-    <Pressable
-      onPress={onPress}
-      className="mx-4 bg-grey6 rounded-card p-4 active:opacity-90"
-    >
+    <Card onPress={onPress} outerStyle={{ marginHorizontal: 16 }} className="p-4">
       <View className="flex-row items-center justify-between">
         <View className="flex-row items-center" style={{ gap: 8 }}>
           <Icon name="leaf" size={20} color="#34c759" strokeWidth={1.8} />
@@ -93,7 +91,7 @@ export function TodayCard({ onPress }: TodayCardProps) {
           </AppText>
         </View>
       </View>
-    </Pressable>
+    </Card>
   );
 }
 

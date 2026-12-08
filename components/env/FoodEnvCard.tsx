@@ -1,8 +1,9 @@
 // Full-width food env card: leaf icon + producers count + nearest + mini map preview.
 
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
 import { Icon } from "@/components/ui/Icon";
 import { AppText } from "@/components/ui/Text";
+import { Card } from "@/components/ui/Card";
 
 interface FoodEnvCardProps {
   count: number;
@@ -13,11 +14,7 @@ interface FoodEnvCardProps {
 
 export function FoodEnvCard({ count, nearestMiles, nearestName, onPress }: FoodEnvCardProps) {
   return (
-    <Pressable
-      onPress={onPress}
-      className="bg-grey6 rounded-card p-4 flex-row active:opacity-90"
-      style={{ gap: 14 }}
-    >
+    <Card onPress={onPress} className="p-4 flex-row" style={{ gap: 14 }}>
       <View className="flex-1 justify-between">
         <View className="flex-row items-center" style={{ gap: 8 }}>
           <Icon name="leaf" size={22} color="#34c759" strokeWidth={1.8} />
@@ -44,7 +41,7 @@ export function FoodEnvCard({ count, nearestMiles, nearestName, onPress }: FoodE
         </View>
       </View>
       <MiniMap />
-    </Pressable>
+    </Card>
   );
 }
 
@@ -53,7 +50,7 @@ function MiniMap() {
   // road strokes, orange producer pins, system-blue you-dot.
   return (
     <View
-      className="bg-white rounded-card overflow-hidden"
+      className="bg-[#f2f3f7] rounded-card overflow-hidden"
       style={{ width: 120, height: 96, position: "relative" }}
     >
       <View

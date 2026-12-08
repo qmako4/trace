@@ -6,6 +6,7 @@ import { ScrollView, View, Image } from "react-native";
 import { AppText } from "@/components/ui/Text";
 import { Icon } from "@/components/ui/Icon";
 import type { ScanHistoryRow } from "@/types";
+import { elevation } from "@/components/ui/elevation";
 
 interface TracedToSourceProps {
   items: ScanHistoryRow[];
@@ -18,7 +19,7 @@ export function TracedToSource({ items }: TracedToSourceProps) {
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
-      contentContainerStyle={{ paddingHorizontal: 16, gap: 10 }}
+      contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 8, gap: 12 }}
     >
       {items.slice(0, 6).map((scan) => (
         <Card key={scan.id} scan={scan} />
@@ -30,8 +31,8 @@ export function TracedToSource({ items }: TracedToSourceProps) {
 function Card({ scan }: { scan: ScanHistoryRow }) {
   const score = scan.score ?? 0;
   return (
-    <View className="bg-grey6 rounded-card p-2.5" style={{ width: 154, gap: 10 }}>
-      <View className="bg-white rounded-cell items-center justify-center overflow-hidden" style={{ aspectRatio: 1 }}>
+    <View className="bg-white rounded-card p-2.5" style={[{ width: 154, gap: 10 }, elevation.card]}>
+      <View className="bg-[#f2f3f7] rounded-cell items-center justify-center overflow-hidden" style={{ aspectRatio: 1 }}>
         {scan.product_image_url ? (
           <Image source={{ uri: scan.product_image_url }} style={{ width: "100%", height: "100%" }} resizeMode="cover" />
         ) : (

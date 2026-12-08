@@ -13,6 +13,8 @@ import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { useSavedProducersList } from "@/hooks/useProducers";
 import { useScanHistory } from "@/hooks/useScan";
+import { useIsGuest } from "@/hooks/useRequireAccount";
+import { GuestCallout } from "@/components/ui/GuestCallout";
 import { PRODUCER_CATEGORY_COLOUR, PRODUCER_TYPE_LABEL } from "@/types";
 
 type Tab = "producers" | "products";
@@ -22,9 +24,26 @@ export default function Saved() {
   const [tab, setTab] = useState<Tab>("producers");
   const producers = useSavedProducersList();
   const scans = useScanHistory(50);
+  const isGuest = useIsGuest();
+
+  if (isGuest) {
+    return (
+      <SafeAreaView edges={["top"]} className="flex-1 bg-[#f2f3f7]">
+        <View className="px-5 pt-3">
+          <AppText variant="largeTitle">Saved</AppText>
+        </View>
+        <View style={{ paddingTop: 24 }}>
+          <GuestCallout
+            title="Keep what matters"
+            body="Saving producers and products needs a free account, so your list follows you across devices. Scanning and browsing work without one."
+          />
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   return (
-    <SafeAreaView edges={["top"]} className="flex-1 bg-white">
+    <SafeAreaView edges={["top"]} className="flex-1 bg-[#f2f3f7]">
       <View className="px-5 pt-3">
         <AppText variant="largeTitle">Saved</AppText>
       </View>
@@ -57,7 +76,7 @@ export default function Saved() {
                     icon="leaf"
                     color={PRODUCER_CATEGORY_COLOUR[p.producer_type]}
                     size={40}
-                    bg="#fff"
+                    bg="#f2f3f7"
                   />
                   <View className="flex-1 min-w-0">
                     <AppText
@@ -97,7 +116,7 @@ export default function Saved() {
                 className="flex-row items-center px-4 py-3 active:bg-grey5"
                 style={{ gap: 12 }}
               >
-                <IconBubble icon="leaf" color="rgba(60,60,67,0.4)" size={40} bg="#f2f2f7" />
+                <IconBubble icon="leaf" color="#34c759" size={40} bg="rgba(52,199,89,0.12)" />
                 <View className="flex-1 min-w-0">
                   <AppText
                     className="text-sub font-sans-semibold text-text-1"

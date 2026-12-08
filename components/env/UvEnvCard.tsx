@@ -1,10 +1,11 @@
 // UV / weather full-width card. UV is the headline (most actionable);
 // temperature + condition are the context line.
 
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
 import { Icon } from "@/components/ui/Icon";
 import { Ring } from "@/components/ui/Ring";
 import { AppText } from "@/components/ui/Text";
+import { Card } from "@/components/ui/Card";
 import type { UVBand, WeatherResult } from "@/types";
 
 const VERDICT: Record<UVBand, { label: string; band: "good" | "warn" | "bad"; colour: string }> = {
@@ -26,11 +27,7 @@ export function UvEnvCard({ data, onPress }: UvEnvCardProps) {
     v.band === "good" ? "text-food" : v.band === "warn" ? "text-producer" : "text-alert";
 
   return (
-    <Pressable
-      onPress={onPress}
-      className="bg-grey6 rounded-card p-4 flex-row active:opacity-90"
-      style={{ gap: 14 }}
-    >
+    <Card onPress={onPress} className="p-4 flex-row" style={{ gap: 14 }}>
       <View className="flex-1 justify-between">
         <View className="flex-row items-center" style={{ gap: 8 }}>
           <Icon name="sun" size={22} color={v.colour} strokeWidth={1.8} />
@@ -82,6 +79,6 @@ export function UvEnvCard({ data, onPress }: UvEnvCardProps) {
           </AppText>
         </View>
       </Ring>
-    </Pressable>
+    </Card>
   );
 }
