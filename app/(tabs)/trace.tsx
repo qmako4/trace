@@ -119,7 +119,7 @@ export default function TraceHome() {
           </Animated.View>
 
           <Animated.View entering={enter(1)}>
-            <SectionHeader title="Today" actionLabel="Edit targets" onActionPress={() => router.push("/targets")} />
+            <SectionHeader title="Your day" actionLabel="Edit targets" onActionPress={() => router.push("/targets")} />
             <TodayCard onPress={() => router.push("/targets")} />
           </Animated.View>
 
