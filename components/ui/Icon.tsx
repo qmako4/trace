@@ -34,7 +34,13 @@ export type IconName =
   | "bolt"
   | "flame"
   | "camera"
-  | "sun";
+  | "sun"
+  | "bottle"
+  | "milk"
+  | "heart"
+  | "heart-fill"
+  | "flag"
+  | "chevron-left";
 
 interface IconProps {
   name: IconName;
@@ -50,7 +56,7 @@ function IconImpl({ name, size = 22, color = "#000", strokeWidth = 1.8, style }:
     strokeWidth,
     strokeLinecap: "round" as const,
     strokeLinejoin: "round" as const,
-    fill: "none",
+    fill: "none" as const,
   };
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" style={style}>
@@ -72,8 +78,8 @@ function render(name: IconName, p: CommonProps, color: string) {
     case "location":
       return (
         <>
-          <Path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 1 1 18 0z" {...p} />
-          <Circle cx="12" cy="10" r="3" {...p} />
+          <Path d="M12 21s6.8-5.7 6.8-11A6.8 6.8 0 0 0 5.2 10C5.2 15.3 12 21 12 21z" {...p} />
+          <Circle cx="12" cy="10" r="2.5" {...p} />
         </>
       );
     case "chevron-down":
@@ -97,7 +103,7 @@ function render(name: IconName, p: CommonProps, color: string) {
         />
       );
     case "drop":
-      return <Path d="M12 3s-7 8-7 12a7 7 0 0 0 14 0c0-4-7-12-7-12z" {...p} />;
+      return <Path d="M12 3.5s6.5 6.7 6.5 11a6.5 6.5 0 0 1-13 0c0-4.3 6.5-11 6.5-11z" {...p} />;
     case "leaf":
       return (
         <>
@@ -129,35 +135,21 @@ function render(name: IconName, p: CommonProps, color: string) {
         />
       );
     case "scan":
-      return (
-        <>
-          <Path
-            d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"
-            {...p}
-          />
-          <Line x1="3" y1="12" x2="21" y2="12" {...p} />
-        </>
-      );
+      return <Path d="M4 8.5V6a2 2 0 0 1 2-2h2.5M15.5 4H18a2 2 0 0 1 2 2v2.5M20 15.5V18a2 2 0 0 1-2 2h-2.5M8.5 20H6a2 2 0 0 1-2-2v-2.5M8 9v6M11 9v6M13.5 9v6M16 9v6" {...p} />;
     case "house":
-      return (
-        <>
-          <Path d="M3 12 12 4l9 8" {...p} />
-          <Path d="M5 10v10h14V10" {...p} />
-        </>
-      );
+      return <Path d="M4 11.2 12 4l8 7.2V19a1.6 1.6 0 0 1-1.6 1.6H15v-5.4a3 3 0 0 0-6 0v5.4H5.6A1.6 1.6 0 0 1 4 19z" {...p} />;
     case "map":
       return (
         <>
-          <Path d="M1 6l7-3 8 3 7-3v15l-7 3-8-3-7 3z" {...p} />
-          <Line x1="8" y1="3" x2="8" y2="18" {...p} />
-          <Line x1="16" y1="6" x2="16" y2="21" {...p} />
+          <Path d="M12 21s6.8-5.7 6.8-11A6.8 6.8 0 0 0 5.2 10C5.2 15.3 12 21 12 21z" {...p} />
+          <Circle cx="12" cy="10" r="2.5" {...p} />
         </>
       );
     case "user":
       return (
         <>
-          <Circle cx="12" cy="8" r="4" {...p} />
-          <Path d="M4 21c1-4 5-6 8-6s7 2 8 6" {...p} />
+          <Path d="M5 18.2c0-2.3 3-3.7 7-3.7s7 1.4 7 3.7-2 2.3-7 2.3-7 0-7-2.3z" {...p} />
+          <Circle cx="12" cy="8" r="3.8" {...p} />
         </>
       );
     case "search":
@@ -229,17 +221,12 @@ function render(name: IconName, p: CommonProps, color: string) {
     case "camera":
       return (
         <>
-          <Path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z" {...p} />
-          <Circle cx="12" cy="13.5" r="3.5" {...p} />
+          <Path d="M4 9a2 2 0 0 1 2-2h2l1.5-2.2h5L16 7h2a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z" {...p} />
+          <Circle cx="12" cy="12.8" r="3.3" {...p} />
         </>
       );
     case "flame":
-      return (
-        <Path
-          d="M12 22c4 0 7-2.8 7-6.8 0-3.4-2.2-5.6-3.6-7.4-.4 1.6-1.3 2.8-2.6 3.4C13 7.6 11.6 4.4 9 2.5c.2 2.8-1.3 4.9-2.8 6.8C4.9 11 5 12.5 5 15.2 5 19.2 8 22 12 22z"
-          {...p}
-        />
-      );
+      return <Path d="M12 21c4 0 6.8-2.7 6.8-6.5 0-3-1.8-5-3.3-6.8-.4 1.3-1 2-2 2.5.2-2.9-.8-5.2-3-7.2.1 3.2-1.3 4.8-2.9 6.5-1.3 1.4-2.4 2.8-2.4 5C5.2 18.3 8 21 12 21z" {...p} />;
     case "bolt":
       return <Path d="M13 2 4 14h6l-1 8 9-12h-6z" {...p} fill={color} />;
     case "sun":
@@ -256,6 +243,18 @@ function render(name: IconName, p: CommonProps, color: string) {
           <Line x1="17.5" y1="19.5" x2="15.5" y2="17.5" {...p} />
         </>
       );
+    case "bottle":
+      return <Path d="M10 3h4M10.3 3v3.2C8.6 7.3 8 8.5 8 10v9a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2v-9c0-1.5-.6-2.7-2.3-3.8V3M8 11.5h8M8 16.5h8" {...p} />;
+    case "milk":
+      return <Path d="M9.5 3.5h5M10 3.5v3.7L7.5 11v7.5a2 2 0 0 0 2 2h5a2 2 0 0 0 2-2V11L14 7.2V3.5M7.5 13.5h9" {...p} />;
+    case "heart":
+      return <Path d="M12 20S4 15.2 4 9.4A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 8 2.2C20 15.2 12 20 12 20z" {...p} />;
+    case "heart-fill":
+      return <Path d="M12 20S4 15.2 4 9.4A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 8 2.2C20 15.2 12 20 12 20z" {...p} fill={color} />;
+    case "flag":
+      return <Path d="M6 21V4M6 5h11l-2.5 4L17 13H6" {...p} />;
+    case "chevron-left":
+      return <Path d="m14.5 5-7 7 7 7" {...p} />;
     default:
       return <Rect x="2" y="2" width="20" height="20" {...p} />;
   }

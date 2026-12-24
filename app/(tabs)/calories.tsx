@@ -1,121 +1,220 @@
-// Calories tab — everything for tracking what you eat in one place:
-// today's rings, two ways to add food, and today's log. Available to
-// everyone; saving the log long-term needs an account (see Profile).
+// Calories: what's left today, two ways to add food, and today's list.
 
 import { ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
-import Animated, { FadeInDown } from "react-native-reanimated";
-import { AppText } from "@/components/ui/Text";
-import { Card } from "@/components/ui/Card";
-import { Icon, type IconName } from "@/components/ui/Icon";
-import { SectionHeader } from "@/components/ui/SectionHeader";
-import { TodayCard } from "@/components/today/TodayCard";
 import { PendingScansBanner } from "@/components/today/PendingScansBanner";
-import { RecentScans } from "@/components/history/RecentScans";
-import { useScanHistory } from "@/hooks/useScan";
+import { Icon, type IconName } from "@/components/ui/Icon";
+import {
+  Bar,
+  cardStyle,
+  deepCardStyle,
+  Heading,
+  Note,
+  Press,
+  RoundButton,
+  Title,
+  Txt,
+} from "@/components/ui/kit";
+import { ProductImage } from "@/components/ui/ProductImage";
+import { useTabBarSpace } from "@/components/ui/TabBar";
+import { C, GUTTER } from "@/components/ui/theme";
+import { useDailyTargets } from "@/hooks/useDailyTargets";
+import { useRemoveFood, useScanHistory } from "@/hooks/useScan";
+import { aggregate } from "@/services/dailySummary";
+import { eatenToday, isPhotoRow, rowKcal } from "@/services/foodLog";
+import { useToast } from "@/store/toast";
+import type { ScanHistoryRow } from "@/types";
 
-const enter = (i: number) => FadeInDown.delay(60 + i * 70).duration(420);
-
-function isToday(iso: string): boolean {
-  const d = new Date(iso);
-  const t = new Date();
-  return d.getFullYear() === t.getFullYear() && d.getMonth() === t.getMonth() && d.getDate() === t.getDate();
-}
+const fmt = (n: number) => Math.round(n).toLocaleString("en-GB");
 
 export default function Calories() {
   const router = useRouter();
-  const scans = useScanHistory(50);
-  const today = (scans.data ?? []).filter((s) => isToday(s.scored_at));
+  const bottom = useTabBarSpace();
+  const { rows, isError } = useScanHistory();
+  const targets = useDailyTargets();
+  const today = eatenToday(rows);
+  const sum = aggregate(today);
+  const left = targets.kcal - sum.kcal;
+  const macros = [
+    { name: "Protein", value: sum.protein_g, target: targets.protein_g },
+    { name: "Carbs", value: sum.carbs_g, target: targets.carbs_g },
+    { name: "Fat", value: sum.fat_g, target: targets.fat_g },
+  ];
 
   return (
-    <SafeAreaView edges={["top"]} className="flex-1 bg-[#f2f3f7]">
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 130 }}>
+    <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: C.white }}>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ paddingTop: 6, paddingBottom: bottom + 28 }}
+      >
+        <View style={{ paddingHorizontal: GUTTER, paddingBottom: 18 }}>
+          <Txt size={15} color={C.muted}>
+            Today
+          </Txt>
+          <Title>Calories</Title>
+        </View>
+
         <PendingScansBanner />
 
-        <Animated.View entering={enter(0)} style={{ paddingHorizontal: 20, paddingTop: 12 }}>
-          <AppText
-            className="font-sans-semibold"
-            style={{ fontSize: 13, letterSpacing: 0.6, color: "#ff9500", textTransform: "uppercase" }}
-          >
-            Food log
-          </AppText>
-          <AppText variant="largeTitle" style={{ marginTop: 4 }}>
-            Calories
-          </AppText>
-        </Animated.View>
+        <View style={{ paddingHorizontal: GUTTER }}>
+          <View style={[deepCardStyle, { padding: 22 }]}>
+            <View
+              style={{ flexDirection: "row", justifyContent: "space-between", flexWrap: "wrap" }}
+            >
+              <View accessible>
+                <Txt size={15} weight={600} color={C.white}>
+                  {left < 0 ? "kcal over" : "kcal left"}
+                </Txt>
+                <Txt
+                  size={58}
+                  weight={600}
+                  leading={1.1}
+                  tracking={-0.05}
+                  color={C.white}
+                  maxFontSizeMultiplier={1.3}
+                >
+                  {fmt(Math.abs(left))}
+                </Txt>
+              </View>
+              <View accessible>
+                <Txt size={14} weight={600} leading={1.5} color={C.white}>
+                  {fmt(sum.kcal)} eaten
+                </Txt>
+                <Txt size={14} weight={600} leading={1.5} color={C.white}>
+                  {fmt(targets.kcal)} goal
+                </Txt>
+              </View>
+            </View>
+            <View style={{ marginTop: 14 }}>
+              <Bar pct={(sum.kcal / targets.kcal) * 100} height={12} />
+            </View>
+            <View style={{ flexDirection: "row", gap: 16, marginTop: 20 }}>
+              {macros.map((m) => (
+                <View key={m.name} style={{ flex: 1, gap: 6 }} accessible>
+                  <Txt size={13} weight={600} color={C.white} maxFontSizeMultiplier={1.5}>
+                    {m.name}
+                  </Txt>
+                  <Bar pct={(m.value / m.target) * 100} height={7} />
+                  <Txt size={13} weight={600} color={C.white} maxFontSizeMultiplier={1.5}>
+                    {m.value} g
+                  </Txt>
+                </View>
+              ))}
+            </View>
+          </View>
 
-        <Animated.View entering={enter(1)}>
-          <SectionHeader title="Today" actionLabel="Edit targets" onActionPress={() => router.push("/targets")} />
-          <TodayCard onPress={() => router.push("/targets")} />
-        </Animated.View>
-
-        <Animated.View entering={enter(2)}>
-          <SectionHeader title="Add food" />
-          <View className="flex-row px-4" style={{ gap: 12 }}>
-            <AddCard
-              icon="camera"
-              tint="#ff9500"
-              title="Snap a meal"
-              body="Photo of your plate. Gives an estimate."
-              onPress={() => router.push("/photo-scan")}
-            />
-            <AddCard
+          <View style={{ flexDirection: "row", gap: 12, marginTop: 14 }}>
+            <AddTile icon="camera" label="Snap a meal" onPress={() => router.push("/photo-scan")} />
+            <AddTile
               icon="scan"
-              tint="#34c759"
-              title="Scan a barcode"
-              body="Packaged food. Uses the label's numbers."
-              onPress={() => router.push("/(tabs)/scan")}
+              label="Scan a barcode"
+              onPress={() => router.navigate("/(tabs)/scan")}
             />
           </View>
-        </Animated.View>
 
-        <Animated.View entering={enter(3)}>
-          <SectionHeader title="Eaten today" />
-          {today.length > 0 ? (
-            <RecentScans scans={today} />
-          ) : (
-            <Card outerStyle={{ marginHorizontal: 16 }} className="p-5 items-center" style={{ gap: 6 }}>
-              <AppText className="text-headline font-sans-semibold text-text-1">Nothing added yet today</AppText>
-              <AppText className="text-sub text-text-2 text-center">
-                Snap a meal or scan a barcode and it will show up here.
-              </AppText>
-            </Card>
-          )}
-        </Animated.View>
-
-        <AppText className="text-caption text-text-2" style={{ paddingHorizontal: 24, marginTop: 18 }}>
-          Photo calories are an estimate and can be noticeably off. Barcode values come from the
-          product label via Open Food Facts.
-        </AppText>
+          <View style={{ marginTop: 26, marginBottom: 4 }}>
+            <Heading>Eaten today</Heading>
+          </View>
+          {isError ? (
+            <Txt size={15} color={C.danger}>
+              We couldn’t load your account’s foods. Check your connection.
+            </Txt>
+          ) : null}
+          {today.map((row) => (
+            <Eaten key={row.id} row={row} />
+          ))}
+          {today.length === 0 && !isError ? (
+            <Txt size={15} leading={1.5} color={C.muted}>
+              Nothing yet. Snap a meal or scan a barcode to start.
+            </Txt>
+          ) : null}
+          <Note style={{ marginTop: 16 }}>
+            Photo results are always estimates and can be wrong. Barcode figures come from Open Food
+            Facts.
+          </Note>
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
 }
 
-interface AddCardProps {
-  icon: IconName;
-  tint: string;
-  title: string;
-  body: string;
-  onPress: () => void;
+function AddTile({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
+  return (
+    <Press onPress={onPress} style={[cardStyle, { flex: 1, padding: 16, gap: 12 }]}>
+      <View
+        style={{
+          width: 40,
+          height: 40,
+          borderRadius: 20,
+          backgroundColor: C.text,
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
+        <Icon name={icon} size={21} color={C.white} strokeWidth={1.7} />
+      </View>
+      <Txt weight={600}>{label}</Txt>
+    </Press>
+  );
 }
 
-function AddCard({ icon, tint, title, body, onPress }: AddCardProps) {
+function Eaten({ row }: { row: ScanHistoryRow }) {
+  const remove = useRemoveFood();
+  const show = useToast((s) => s.show);
+  const photo = isPhotoRow(row);
+  const name = row.product_name ?? "Unnamed product";
   return (
-    <Card onPress={onPress} outerStyle={{ flex: 1 }} className="p-4" style={{ minHeight: 150 }}>
+    <View
+      style={{
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 14,
+        paddingVertical: 12,
+        borderBottomWidth: 1,
+        borderBottomColor: C.line,
+      }}
+    >
       <View
-        className="items-center justify-center"
-        style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: tint }}
+        style={{ width: 60, height: 60, borderRadius: 16, backgroundColor: C.fill, overflow: "hidden" }}
       >
-        <Icon name={icon} size={22} color="#fff" strokeWidth={2} />
+        <ProductImage
+          uri={row.product_image_url}
+          width={60}
+          height={60}
+          fit={photo ? "cover" : "contain"}
+          fallback={photo ? "camera" : "scan"}
+        />
       </View>
-      <AppText className="text-headline font-sans-semibold text-text-1" style={{ marginTop: 14 }}>
-        {title}
-      </AppText>
-      <AppText className="text-caption text-text-2" style={{ marginTop: 4 }}>
-        {body}
-      </AppText>
-    </Card>
+      <View style={{ flex: 1 }}>
+        <Txt weight={600} numberOfLines={2}>
+          {name}
+        </Txt>
+        <Txt size={14} color={C.muted}>
+          {photo ? "Photo estimate" : `${Math.round((row.portions ?? 1) * 100)} g or ml`}
+        </Txt>
+      </View>
+      <Txt weight={600}>
+        {photo ? "About " : ""}
+        {fmt(rowKcal(row))}
+      </Txt>
+      <View style={{ marginRight: -12 }}>
+        <RoundButton
+          icon="close"
+          label={`Remove ${name}`}
+          size={44}
+          iconSize={18}
+          bg="transparent"
+          color={C.muted}
+          disabled={remove.isPending}
+          onPress={() =>
+            remove.mutate(row, {
+              onSuccess: () => show("Removed"),
+              onError: () => show("Couldn’t remove that"),
+            })
+          }
+        />
+      </View>
+    </View>
   );
 }

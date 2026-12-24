@@ -5,7 +5,7 @@
 import { create } from "zustand";
 import { analyzeFoodPhoto } from "@/services/photoFoodAnalysis";
 import { supabase } from "@/services/supabase";
-import { isDemoMode } from "@/services/demoMode";
+import { DEMO_PHOTO_RESULT, isDemoMode } from "@/services/demoMode";
 import type { PhotoFoodResult } from "@/types";
 
 export interface PendingScan {
@@ -97,3 +97,10 @@ export const usePendingScans = create<PendingScansState>((set, get) => ({
     return get().scans.find((s) => s.id === id);
   },
 }));
+
+// Without a backend the analysis service returns one fixed example meal.
+// It has nothing to do with the photo, so it must never be shown as if it
+// did or be added to someone's calories.
+export function isExampleResult(result: PhotoFoodResult | null): boolean {
+  return result === DEMO_PHOTO_RESULT;
+}

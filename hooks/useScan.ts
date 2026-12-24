@@ -1,156 +1,156 @@
+import { useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { create } from "zustand";
-import { getProductByBarcode, ProductNotFoundError } from "@/services/openFoodFacts";
+import { getProductByBarcode } from "@/services/openFoodFacts";
 import { calculateTraceScore } from "@/services/scoring";
 import { supabase } from "@/services/supabase";
-import { isDemoMode, DEMO_SCAN_HISTORY, DEMO_TRACE_SCORE } from "@/services/demoMode";
+import { isDemoMode } from "@/services/demoMode";
 import { useAuth } from "@/store/auth";
+import { useDeviceData } from "@/store/deviceData";
 import type { OFFProduct, ScanHistoryRow, TraceScore } from "@/types";
 
 export interface ScanResult {
   product: OFFProduct;
-  score: TraceScore;
-  scanId: string | null;
+  // Null when Open Food Facts has no processing group for the product.
+  // That is half of the score, so without it we'd be guessing.
+  score: TraceScore | null;
 }
 
-// In-memory scan history for demo mode. Real mode goes to Supabase.
-interface DemoHistoryState {
-  rows: ScanHistoryRow[];
-  push: (row: ScanHistoryRow) => void;
-}
-const useDemoHistory = create<DemoHistoryState>((set) => ({
-  rows: DEMO_SCAN_HISTORY,
-  push: (row) => set((state) => ({ rows: [row, ...state.rows] })),
-}));
+// The part of a history row that describes the food itself.
+export type FoodItem = Pick<
+  ScanHistoryRow,
+  | "barcode"
+  | "product_name"
+  | "brand"
+  | "score"
+  | "nova_classification"
+  | "product_image_url"
+  | "kcal"
+  | "protein_g"
+  | "carbs_g"
+  | "fat_g"
+>;
 
-function placeholderProduct(barcode: string): OFFProduct {
+export function foodItemFrom({ product, score }: ScanResult, barcode: string): FoodItem {
+  const n = product.nutriments;
+  const kcal = n["energy-kcal_100g"];
   return {
-    code: barcode,
-    product_name: "Sample product",
-    brands: "Demo brand",
-    image_url: null,
-    image_front_url: null,
-    ingredients_text: null,
-    ingredients_n: null,
-    additives_n: 2,
-    additives_tags: [],
-    nova_group: 3,
-    nutriscore_grade: "c",
-    ecoscore_grade: null,
-    countries: "United Kingdom",
-    countries_tags: ["en:united-kingdom"],
-    origins: null,
-    manufacturing_places: null,
-    labels_tags: [],
-    categories_tags: [],
-    nutriments: {},
+    barcode,
+    product_name: product.product_name ?? null,
+    brand: product.brands ?? null,
+    score: score?.score ?? null,
+    nova_classification: product.nova_group ?? null,
+    product_image_url: product.image_front_url ?? product.image_url ?? null,
+    kcal: typeof kcal === "number" ? Math.round(kcal) : null,
+    protein_g: n.proteins_100g ?? null,
+    carbs_g: n.carbohydrates_100g ?? null,
+    fat_g: n.fat_100g ?? null,
   };
 }
 
+function localRow(item: FoodItem, portions: number, logged: boolean): ScanHistoryRow {
+  return {
+    ...item,
+    id: `local-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    user_id: "local",
+    scored_at: new Date().toISOString(),
+    bought_from: null,
+    portions,
+    meal: null,
+    logged,
+  };
+}
+
+// Guests (and builds with no backend) keep rows on the phone. Signed-in
+// users' rows go to Supabase.
+async function storeRow(item: FoodItem, portions: number, logged: boolean): Promise<void> {
+  const userId = useAuth.getState().user?.id;
+  if (isDemoMode || !userId) {
+    useDeviceData.getState().addRow(localRow(item, portions, logged));
+    return;
+  }
+  const { error } = await supabase
+    .from("scan_history")
+    .insert({ ...item, user_id: userId, bought_from: null, portions, logged });
+  if (error) throw error;
+}
+
 export function useScan() {
-  const userId = useAuth((s) => s.user?.id);
   const qc = useQueryClient();
-  const pushDemo = useDemoHistory((s) => s.push);
 
-  return useMutation<ScanResult, Error, { barcode: string; boughtFrom?: string }>({
-    mutationFn: async ({ barcode, boughtFrom }) => {
-      // Open Food Facts is keyless — always try the real call first.
-      let product: OFFProduct;
-      let score: TraceScore;
-      try {
-        product = await getProductByBarcode(barcode);
-        score = calculateTraceScore(product, "supermarket");
-      } catch (e) {
-        // In demo mode, fall back to a placeholder so the modal isn't a dead end.
-        if (isDemoMode && e instanceof ProductNotFoundError) {
-          product = placeholderProduct(barcode);
-          score = DEMO_TRACE_SCORE;
-        } else {
-          throw e;
-        }
-      }
-
-      // Pull nutrition from the OFF product nutriments (per 100g).
-      const kcal = product.nutriments["energy-kcal_100g"] ?? null;
-      const protein_g = product.nutriments.proteins_100g ?? null;
-      const carbs_g = null; // OFF doesn't have a single carbs field
-      const fat_g = product.nutriments["saturated-fat_100g"] ?? null;
-
-      let scanId: string | null = null;
-
-      if (isDemoMode) {
-        const id = `scan-${Date.now()}`;
-        scanId = id;
-        pushDemo({
-          id,
-          user_id: "demo-user",
-          barcode,
-          product_name: product.product_name,
-          brand: product.brands,
-          score: score.score,
-          nova_classification: product.nova_group,
-          product_image_url: product.image_front_url ?? product.image_url,
-          scored_at: new Date().toISOString(),
-          bought_from: boughtFrom ?? null,
-          kcal,
-          protein_g,
-          carbs_g,
-          fat_g,
-          portions: 1,
-          meal: null,
-          logged: false,
-        });
-      } else if (userId) {
-        const { data, error } = await supabase
-          .from("scan_history")
-          .insert({
-            user_id: userId,
-            barcode,
-            product_name: product.product_name,
-            brand: product.brands,
-            score: score.score,
-            nova_classification: product.nova_group,
-            product_image_url: product.image_front_url ?? product.image_url,
-            bought_from: boughtFrom ?? null,
-            kcal,
-            protein_g,
-            carbs_g,
-            fat_g,
-            portions: 1,
-            logged: false,
-          })
-          .select("id")
-          .single();
-        if (error) throw error;
-        scanId = (data as { id: string } | null)?.id ?? null;
-      }
-
-      return { product, score, scanId };
+  return useMutation<ScanResult, Error, { barcode: string }>({
+    mutationFn: async ({ barcode }) => {
+      const found = await getProductByBarcode(barcode);
+      // The live API leaves out fields it has no value for.
+      const product: OFFProduct = {
+        ...found,
+        nova_group: found.nova_group ?? null,
+        nutriments: found.nutriments ?? {},
+      };
+      const score =
+        product.nova_group === null ? null : calculateTraceScore(product, "supermarket");
+      const result = { product, score };
+      // Failing to keep the history shouldn't hide the result.
+      await storeRow(foodItemFrom(result, barcode), 1, false).catch((e) => {
+        if (__DEV__) console.warn("[Trace] couldn't store scan:", e);
+      });
+      return result;
     },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["scan-history"] });
-      qc.invalidateQueries({ queryKey: ["today-summary"] });
-    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["scan-history"] }),
   });
 }
 
-export function useScanHistory(limit = 20) {
+export function useAddFood() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ item, portions }: { item: FoodItem; portions: number }) =>
+      storeRow(item, portions, true),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["scan-history"] }),
+  });
+}
+
+export function useRemoveFood() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (row: ScanHistoryRow) => {
+      if (row.id.startsWith("local-")) {
+        useDeviceData.getState().removeRow(row.id);
+        return;
+      }
+      // Stays in the scan history, just no longer counted as eaten.
+      const { error } = await supabase
+        .from("scan_history")
+        .update({ logged: false })
+        .eq("id", row.id);
+      if (error) throw error;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["scan-history"] }),
+  });
+}
+
+// Everything scanned or eaten, newest first: the account's rows plus
+// anything added on this phone before signing in.
+export function useScanHistory() {
   const userId = useAuth((s) => s.user?.id);
-  const demoRows = useDemoHistory((s) => s.rows);
-  return useQuery({
-    queryKey: ["scan-history", userId, limit, isDemoMode, demoRows.length],
+  const local = useDeviceData((s) => s.rows);
+  const remote = useQuery({
+    queryKey: ["scan-history", userId],
     queryFn: async (): Promise<ScanHistoryRow[]> => {
-      if (isDemoMode) return demoRows.slice(0, limit);
       if (!userId) return [];
       const { data, error } = await supabase
         .from("scan_history")
         .select("*")
         .eq("user_id", userId)
         .order("scored_at", { ascending: false })
-        .limit(limit);
+        .limit(200);
       if (error) throw error;
       return (data ?? []) as ScanHistoryRow[];
     },
-    enabled: isDemoMode || !!userId,
+    enabled: !isDemoMode && !!userId,
   });
+  const rows = useMemo(
+    () =>
+      [...local, ...(remote.data ?? [])].sort((a, b) => b.scored_at.localeCompare(a.scored_at)),
+    [local, remote.data],
+  );
+  return { rows, isError: remote.isError };
 }

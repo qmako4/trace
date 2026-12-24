@@ -1,4 +1,4 @@
-import { ScrollView, View } from "react-native";
+import { Linking, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter, Stack } from "expo-router";
 import { useProducer, useToggleSaveProducer, useSavedProducersList } from "@/hooks/useProducers";
@@ -96,9 +96,7 @@ export default function ProducerDetail() {
 
           <SectionLabel text="TRACE THIS FARM" />
           <View className="flex-row" style={{ gap: 8 }}>
-            <StatCell icon="leaf" label="Real food" value={p.verified ? "100" : "—"} />
             <StatCell icon="check" label="FSA registered" value={p.fsa_id ? "Yes" : "No"} />
-            <StatCell icon="map" label="Distance" value="—" />
           </View>
         </View>
       </ScrollView>
@@ -112,7 +110,10 @@ export default function ProducerDetail() {
           borderTopWidth: 0.5,
         }}
       >
-        <Button label="Take me there" />
+        <Button
+          label="Take me there"
+          onPress={() => void Linking.openURL(`https://maps.apple.com/?daddr=${p.lat},${p.lng}`)}
+        />
       </View>
     </View>
   );

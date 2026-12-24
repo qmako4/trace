@@ -99,15 +99,15 @@ export default function LocationPicker() {
             className="font-mono text-text-2"
             style={{ fontSize: 10, letterSpacing: 0.6 }}
           >
-            CHECK ANOTHER PLACE
+            YOUR AREA
           </AppText>
           <View style={{ width: 36 }} />
         </View>
 
         <View className="px-5 pt-5">
-          <AppText variant="title1">Anywhere in the world</AppText>
+          <AppText variant="title1">Find your area</AppText>
           <AppText className="text-sub text-text-2 mt-1">
-            See air, water and UV for any city.
+            Search for your city, town or region.
           </AppText>
         </View>
 
@@ -187,7 +187,7 @@ export default function LocationPicker() {
                   className="bg-white rounded-full items-center justify-center"
                   style={{ width: 36, height: 36 }}
                 >
-                  <Icon name="location" size={18} color="#007aff" strokeWidth={1.8} />
+                  <Icon name="location" size={18} color="#1c1c1e" strokeWidth={1.8} />
                 </View>
                 <View className="flex-1 min-w-0">
                   <AppText
@@ -219,11 +219,10 @@ export default function LocationPicker() {
         ) : (
           <View className="px-7" style={{ paddingTop: 40, gap: 12 }}>
             <SuggestionRow query="London" onPick={setQuery} />
-            <SuggestionRow query="New York" onPick={setQuery} />
-            <SuggestionRow query="Tokyo" onPick={setQuery} />
-            <SuggestionRow query="Mexico City" onPick={setQuery} />
-            <SuggestionRow query="Mumbai" onPick={setQuery} />
-            <SuggestionRow query="Cape Town" onPick={setQuery} />
+            <SuggestionRow query="Birmingham" onPick={setQuery} />
+            <SuggestionRow query="Leeds" onPick={setQuery} />
+            <SuggestionRow query="Swansea" onPick={setQuery} />
+            <SuggestionRow query="Derry" onPick={setQuery} />
           </View>
         )}
       </ScrollView>

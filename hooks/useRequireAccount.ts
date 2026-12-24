@@ -13,7 +13,7 @@ export function useRequireAccount() {
         action?.();
         return true;
       }
-      open(reason);
+      open(reason, action);
       return false;
     },
     [session, open],

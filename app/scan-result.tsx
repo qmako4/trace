@@ -1,25 +1,43 @@
-// Scan result modal — looks up product in OFF, scores it, persists to
-// scan_history (unlogged), then renders the verdict. The user explicitly
-// taps 'Log to today' to count it toward daily totals.
+// One product: score, flagged ingredients, ingredients and nutrition.
 
 import { useEffect, useRef, useState } from "react";
-import { View } from "react-native";
-import { useLocalSearchParams, useRouter, Stack } from "expo-router";
-import { useScan } from "@/hooks/useScan";
-import { useLogScan } from "@/hooks/useLogScan";
-import { AppText } from "@/components/ui/Text";
-import { ScanResultHeader } from "@/components/scan/ScanResultHeader";
-import { ScanResultBody } from "@/components/scan/ScanResultBody";
-import { ScanResultBottomBar } from "@/components/scan/ScanResultBottomBar";
+import { ActivityIndicator, ScrollView, View } from "react-native";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { AmountSheet } from "@/components/food/AmountSheet";
+import { OffAttribution } from "@/components/scan/OffAttribution";
+import { ScoreCard } from "@/components/scan/ScoreCard";
+import { Icon } from "@/components/ui/Icon";
+import {
+  cardStyle,
+  ExpandRow,
+  Heading,
+  Note,
+  PillButton,
+  RoundButton,
+  Txt,
+} from "@/components/ui/kit";
+import { ProductImage } from "@/components/ui/ProductImage";
+import { C, GUTTER } from "@/components/ui/theme";
+import { Toast } from "@/components/ui/Toast";
+import { useSavedProducts } from "@/hooks/useSavedProducts";
+import { foodItemFrom, useScan, type FoodItem, type ScanResult } from "@/hooks/useScan";
+import {
+  checkFlags,
+  isDrink,
+  nutritionTiles,
+  parseIngredients,
+  type FlagHit,
+  type NutrientLevel,
+} from "@/services/ingredients";
+import { ProductNotFoundError } from "@/services/openFoodFacts";
+import { useDeviceData } from "@/store/deviceData";
 
-export default function ScanResult() {
+export default function ScanResultScreen() {
   const router = useRouter();
   const { barcode } = useLocalSearchParams<{ barcode: string }>();
-  const scan = useScan();
-  const log = useLogScan();
-  const [logged, setLogged] = useState(false);
+  const { mutate, data, error } = useScan();
   const fired = useRef(false);
-  const { mutate } = scan;
 
   useEffect(() => {
     if (!barcode || fired.current) return;
@@ -27,46 +45,330 @@ export default function ScanResult() {
     mutate({ barcode });
   }, [barcode, mutate]);
 
-  async function onLog() {
-    if (!scan.data?.scanId || logged) return;
-    await log.mutateAsync(scan.data.scanId);
-    setLogged(true);
-  }
+  const back = () => (router.canGoBack() ? router.back() : router.replace("/(tabs)/trace"));
+
+  if (barcode && data) return <Result barcode={barcode} result={data} onBack={back} />;
+
+  const missing = error instanceof ProductNotFoundError;
+  const failed = !!error || !barcode;
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: C.white, paddingHorizontal: GUTTER }}>
+      <View style={{ paddingTop: 8 }}>
+        <RoundButton icon="chevron-left" label="Back" onPress={back} />
+      </View>
+      <View style={{ flex: 1, justifyContent: "center", alignItems: "center", gap: 10 }}>
+        {failed ? (
+          <>
+            <Heading size={22}>
+              {missing ? "We don’t know this one yet" : "We couldn’t look that up"}
+            </Heading>
+            <Txt color={C.muted} style={{ textAlign: "center" }}>
+              {missing
+                ? `Barcode ${barcode} isn’t in Open Food Facts, so there’s nothing to show.`
+                : "Check your connection and the number, then try again."}
+            </Txt>
+            {barcode && !missing ? (
+              <PillButton
+                label="Try again"
+                onPress={() => mutate({ barcode })}
+                style={{ alignSelf: "center", marginTop: 8 }}
+              />
+            ) : null}
+          </>
+        ) : (
+          <>
+            <ActivityIndicator color={C.text} />
+            <Txt color={C.muted}>Looking it up…</Txt>
+          </>
+        )}
+      </View>
+    </SafeAreaView>
+  );
+}
+
+const LEVEL_COLOR: Record<NutrientLevel, string> = {
+  Low: "#27801a",
+  Medium: "#f2b632",
+  High: "#c84a17",
+};
+
+function Result({
+  barcode,
+  result,
+  onBack,
+}: {
+  barcode: string;
+  result: ScanResult;
+  onBack: () => void;
+}) {
+  const insets = useSafeAreaInsets();
+  const { product, score } = result;
+  const item = foodItemFrom(result, barcode);
+  const flags = useDeviceData((s) => s.flags);
+  const { isSaved, toggle } = useSavedProducts();
+  const [adding, setAdding] = useState<FoodItem | null>(null);
+  const [open, setOpen] = useState<Record<number, boolean>>({});
+
+  const name = product.product_name || "Unnamed product";
+  const saved = isSaved(barcode);
+  const ingredients = parseIngredients(product.ingredients_text);
+  const unit = isDrink(product) ? "ml" : "g";
 
   return (
-    <View className="flex-1 bg-white">
-      <Stack.Screen options={{ presentation: "modal", headerShown: false }} />
-
-      <ScanResultHeader barcode={barcode} onClose={() => router.back()} />
-
-      {scan.isPending || !scan.data ? (
-        <View className="flex-1 items-center justify-center px-7" style={{ gap: 10 }}>
-          <AppText className="text-title-3 font-sans-semibold">
-            {scan.isError ? "Couldn't find this product" : "Tracing…"}
-          </AppText>
-          <AppText className="text-sub text-text-2 text-center">
-            {scan.isError
-              ? (scan.error?.message ?? "Try a different barcode.")
-              : "Looking up the ingredients, additives and provenance."}
-          </AppText>
+    <View style={{ flex: 1, backgroundColor: C.white }}>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}
+      >
+        <View
+          style={{
+            backgroundColor: C.fill,
+            borderBottomLeftRadius: 34,
+            borderBottomRightRadius: 34,
+            paddingTop: insets.top + 8,
+            paddingHorizontal: GUTTER,
+            paddingBottom: 20,
+          }}
+        >
+          <View style={{ flexDirection: "row", justifyContent: "space-between", zIndex: 1 }}>
+            <RoundButton icon="chevron-left" label="Back" bg={C.white} onPress={onBack} />
+            <RoundButton
+              icon={saved ? "heart-fill" : "heart"}
+              label={saved ? "Remove from saved" : "Save product"}
+              bg={C.white}
+              color={saved ? "#4f9f31" : C.text}
+              onPress={() =>
+                toggle({
+                  barcode,
+                  name,
+                  brand: item.brand,
+                  imageUrl: item.product_image_url,
+                  score: item.score,
+                })
+              }
+            />
+          </View>
+          <View style={{ alignItems: "center", marginTop: -30 }}>
+            <ProductImage
+              uri={item.product_image_url}
+              label={`${name} pack`}
+              width={196}
+              height={196}
+            />
+          </View>
         </View>
-      ) : (
-        <ScanResultBody
-          barcode={barcode}
-          name={scan.data.product.product_name ?? "Unnamed"}
-          brand={scan.data.product.brands ?? "—"}
-          imageUrl={scan.data.product.image_front_url ?? scan.data.product.image_url}
-          score={scan.data.score}
-        />
-      )}
 
-      <ScanResultBottomBar
-        onSave={() => undefined}
-        onLog={onLog}
-        disabled={!scan.data}
-        logged={logged}
-        loggingNow={log.isPending}
-      />
+        <View style={{ paddingHorizontal: GUTTER, paddingTop: 18 }}>
+          <Txt size={14} color={C.muted}>
+            {product.brands || "No brand listed"}
+          </Txt>
+          <Txt
+            size={28}
+            weight={600}
+            leading={1.15}
+            tracking={-0.03}
+            accessibilityRole="header"
+            style={{ marginTop: 2 }}
+          >
+            {name}
+          </Txt>
+
+          <Flags product={product} flags={flags} />
+          <ScoreCard score={score} />
+
+          <View
+            style={{
+              marginTop: 12,
+              minHeight: 56,
+              borderRadius: 999,
+              backgroundColor: C.fill,
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+              paddingLeft: 20,
+              paddingRight: 8,
+              paddingVertical: 6,
+              gap: 8,
+            }}
+          >
+            <Txt size={15} weight={600} style={{ flex: 1 }}>
+              {item.kcal === null ? (
+                "No calories listed"
+              ) : (
+                <>
+                  {item.kcal} kcal{" "}
+                  <Txt size={15} color={C.muted}>
+                    per 100 {unit}
+                  </Txt>
+                </>
+              )}
+            </Txt>
+            <RoundButton
+              icon="plus"
+              label="Add to calories"
+              size={44}
+              iconSize={22}
+              bg={C.text}
+              color={C.white}
+              onPress={() => setAdding(item)}
+            />
+          </View>
+
+          <View
+            style={{
+              flexDirection: "row",
+              flexWrap: "wrap",
+              alignItems: "baseline",
+              justifyContent: "space-between",
+              marginTop: 26,
+            }}
+          >
+            <Heading>Ingredients</Heading>
+            {ingredients.length > 0 ? (
+              <Txt size={14} color={C.muted}>
+                Tap to learn more
+              </Txt>
+            ) : null}
+          </View>
+          {ingredients.map((g, i) => (
+            <ExpandRow
+              key={i}
+              title={g.name}
+              tag={g.additive ? <AdditiveTag /> : undefined}
+              detail={g.detail}
+              open={!!open[i]}
+              onToggle={() => setOpen((o) => ({ ...o, [i]: !o[i] }))}
+            />
+          ))}
+          {ingredients.length === 0 ? (
+            <Txt size={15} color={C.muted} style={{ marginTop: 4 }}>
+              Open Food Facts has no ingredients list for this product.
+            </Txt>
+          ) : null}
+
+          <View style={{ marginTop: 26 }}>
+            <Heading>Nutrition</Heading>
+            <Txt size={14} color={C.muted}>
+              Per 100 {unit}
+            </Txt>
+          </View>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10, marginTop: 12 }}>
+            {nutritionTiles(product).map((n) => (
+              <View
+                key={n.name}
+                accessible
+                style={[
+                  cardStyle,
+                  { flexGrow: 1, flexBasis: "45%", paddingVertical: 14, paddingHorizontal: 16 },
+                ]}
+              >
+                <Txt size={14} color={C.muted}>
+                  {n.name}
+                </Txt>
+                <Txt size={22} weight={600} tracking={-0.03}>
+                  {n.value === null ? "–" : `${Number(n.value.toFixed(1))} g`}
+                </Txt>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 2 }}>
+                  {n.level ? (
+                    <View
+                      style={{
+                        width: 9,
+                        height: 9,
+                        borderRadius: 5,
+                        backgroundColor: LEVEL_COLOR[n.level],
+                      }}
+                    />
+                  ) : null}
+                  <Txt size={14} weight={600}>
+                    {n.level ?? "Not listed"}
+                  </Txt>
+                </View>
+              </View>
+            ))}
+          </View>
+          <Note style={{ marginTop: 14 }}>
+            Low, medium and high use the UK front-of-pack label cut-offs.
+          </Note>
+        </View>
+        <OffAttribution barcode={barcode} />
+      </ScrollView>
+      <AmountSheet item={adding} unit={unit} onClose={() => setAdding(null)} />
+      <Toast />
     </View>
+  );
+}
+
+function AdditiveTag() {
+  return (
+    <View
+      style={{
+        minHeight: 28,
+        paddingHorizontal: 12,
+        borderRadius: 999,
+        backgroundColor: "#e7edf6",
+        justifyContent: "center",
+      }}
+    >
+      <Txt size={13} weight={600} color="#27466f">
+        Additive
+      </Txt>
+    </View>
+  );
+}
+
+function hitText(hits: FlagHit[]): string {
+  const list = (kind: FlagHit["kind"]) =>
+    hits
+      .filter((h) => h.kind === kind)
+      .map((h) => {
+        const label = h.flag.toLowerCase();
+        const words = h.words.filter((w) => w !== label);
+        return words.length > 0 ? `${label} (${words.join(", ")})` : label;
+      })
+      .join(" and ");
+  const contains = list("contains");
+  const may = list("may_contain");
+  return [contains && `Contains ${contains}.`, may && `May contain ${may}.`]
+    .filter(Boolean)
+    .join(" ");
+}
+
+function Flags({ product, flags }: { product: ScanResult["product"]; flags: FlagHit["flag"][] }) {
+  if (flags.length === 0) return null;
+  const { hits, notFound, canCheck } = checkFlags(product, flags);
+  const names = (list: string[]) => list.join(" or ").toLowerCase();
+  return (
+    <>
+      {hits.length > 0 ? (
+        <View
+          accessible
+          style={{
+            marginTop: 14,
+            borderRadius: 18,
+            backgroundColor: C.text,
+            paddingVertical: 13,
+            paddingHorizontal: 16,
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 12,
+          }}
+        >
+          <Icon name="flag" size={22} color={C.white} strokeWidth={1.7} />
+          <Txt size={15} color={C.white} style={{ flex: 1 }}>
+            {hitText(hits)} You asked us to flag this.
+          </Txt>
+        </View>
+      ) : null}
+      {!canCheck ? (
+        <Note style={{ marginTop: 12 }}>
+          There’s no ingredients list here, so we can’t check for {names(flags)}. Check the pack.
+        </Note>
+      ) : notFound.length > 0 ? (
+        <Note style={{ marginTop: 12 }}>
+          We didn’t spot {names(notFound)} in the listed ingredients, but lists can be out of date
+          or incomplete. Always check the pack.
+        </Note>
+      ) : null}
+    </>
   );
 }

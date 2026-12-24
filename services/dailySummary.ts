@@ -1,26 +1,8 @@
 // Aggregates today's scan_history into a single summary: total kcal +
 // macros, plus % of food that's whole / ultra-processed / from a
-// verified producer. Drives the three rings on the home screen.
+// verified producer. Drives the Calories tab.
 
-import { supabase } from "./supabase";
 import type { ScanHistoryRow, TodaySummary } from "@/types";
-
-function startOfTodayISO(): string {
-  const d = new Date();
-  d.setHours(0, 0, 0, 0);
-  return d.toISOString();
-}
-
-export async function getTodaySummary(userId: string): Promise<TodaySummary> {
-  const { data, error } = await supabase
-    .from("scan_history")
-    .select("*")
-    .eq("user_id", userId)
-    .gte("scored_at", startOfTodayISO())
-    .order("scored_at", { ascending: false });
-  if (error) throw error;
-  return aggregate((data ?? []) as ScanHistoryRow[]);
-}
 
 export function aggregate(rows: ScanHistoryRow[]): TodaySummary {
   // Only count rows the user explicitly logged. Scans without logged=true

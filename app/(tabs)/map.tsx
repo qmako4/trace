@@ -1,108 +1,209 @@
-// Full-bleed map with custom category pins, search pill, filter chips,
-// zoom controls and a Gorhom bottom sheet listing nearby producers.
+// Fresh food near you: a map with pins and one place at a time in the
+// panel below it.
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import MapView, { Marker, type Region } from "react-native-maps";
-import { MapHeader, type MapFilter } from "@/components/map/MapHeader";
-import { ZoomControls } from "@/components/map/ZoomControls";
-import { MapPin } from "@/components/map/MapPin";
-import { NearbySheet } from "@/components/map/NearbySheet";
-import { useLocation } from "@/store/location";
+import { ActivityIndicator, Image, Linking, View } from "react-native";
+import { useRouter } from "expo-router";
+import MapView, { Marker } from "react-native-maps";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { AreaPill, AreaSheet } from "@/components/ui/AreaPicker";
+import { Icon } from "@/components/ui/Icon";
+import { Heading, Note, PillButton, Txt } from "@/components/ui/kit";
+import { useTabBarSpace } from "@/components/ui/TabBar";
+import { C } from "@/components/ui/theme";
 import { useProducersNearby } from "@/hooks/useProducers";
-import type { ProducerType, ProducerNearbyRow } from "@/types";
+import { aboutMiles, OGL_CREDIT } from "@/services/rawMilk";
+import { useLocation } from "@/store/location";
+import { PRODUCER_TYPE_LABEL, type ProducerNearbyRow } from "@/types";
 
-const FILTER_TO_TYPES: Record<MapFilter, ProducerType[] | null> = {
-  all: null,
-  produce: ["organic_farm", "farmers_market"],
-  dairy: ["raw_milk", "dairy"],
-  water: ["water_source"],
-  honey: ["honey"],
-};
+const RADIUS_KM = 80;
+const UK = { latitude: 53.6, longitude: -2.6, latitudeDelta: 9, longitudeDelta: 9 };
 
 export default function MapTab() {
+  const insets = useSafeAreaInsets();
+  const bottom = useTabBarSpace();
   const lat = useLocation((s) => s.lat);
   const lng = useLocation((s) => s.lng);
-  const producers = useProducersNearby(80);
+  const places = useProducersNearby(RADIUS_KM);
+  const list = useMemo(() => places.data ?? [], [places.data]);
+  const [pickedId, setPickedId] = useState<string | null>(null);
+  const [choosing, setChoosing] = useState(false);
+  const map = useRef<MapView>(null);
+  const place = list.find((p) => p.id === pickedId) ?? list[0] ?? null;
+  const hasArea = lat !== null && lng !== null;
 
-  const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<MapFilter>("all");
-  const mapRef = useRef<MapView>(null);
-
-  const region: Region = useMemo(
-    () => ({
-      latitude: lat ?? 53.483959,
-      longitude: lng ?? -2.244644,
-      latitudeDelta: 0.18,
-      longitudeDelta: 0.18,
-    }),
-    [lat, lng],
-  );
-
-  const filtered: ProducerNearbyRow[] = useMemo(() => {
-    const list = producers.data ?? [];
-    const types = FILTER_TO_TYPES[filter];
-    const byType = types ? list.filter((p) => types.includes(p.producer_type)) : list;
-    if (!query.trim()) return byType;
-    const q = query.trim().toLowerCase();
-    return byType.filter((p) => p.name.toLowerCase().includes(q));
-  }, [producers.data, filter, query]);
-
-  const onLocate = () => {
-    if (lat !== null && lng !== null) {
-      mapRef.current?.animateToRegion(
-        { latitude: lat, longitude: lng, latitudeDelta: 0.05, longitudeDelta: 0.05 },
-        500,
-      );
-    }
-  };
-
-  // Re-centre the map whenever the user changes location (picker or GPS).
-  // initialRegion only applies once on mount, so without this the map
-  // stays stuck on the first location it saw.
+  // initialRegion only applies once, so move the map when the area changes.
   useEffect(() => {
     if (lat === null || lng === null) return;
-    mapRef.current?.animateToRegion(
-      { latitude: lat, longitude: lng, latitudeDelta: 0.18, longitudeDelta: 0.18 },
+    map.current?.animateToRegion(
+      { latitude: lat, longitude: lng, latitudeDelta: 0.3, longitudeDelta: 0.3 },
       500,
     );
   }, [lat, lng]);
 
   return (
-    <SafeAreaView edges={["top"]} className="flex-1 bg-white">
+    <View style={{ flex: 1, backgroundColor: "#f1f2ee" }}>
       <MapView
-        ref={mapRef}
-        style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
-        initialRegion={region}
-        showsUserLocation
-        showsMyLocationButton={false}
+        ref={map}
+        style={{ flex: 1, marginBottom: -30 }}
+        mapPadding={{ top: insets.top + 60, right: 0, bottom: 34, left: 0 }}
+        initialRegion={
+          hasArea
+            ? { latitude: lat, longitude: lng, latitudeDelta: 0.3, longitudeDelta: 0.3 }
+            : UK
+        }
         showsCompass={false}
       >
-        {filtered.map((p) => (
-          <Marker key={p.id} coordinate={{ latitude: p.lat, longitude: p.lng }}>
-            <MapPin type={p.producer_type} />
-          </Marker>
-        ))}
+        {list.map((p) => {
+          const on = p.id === place?.id;
+          return (
+            <Marker
+              // The look of a marker is fixed once drawn, so redraw on change.
+              key={`${p.id}-${on ? "on" : "off"}`}
+              coordinate={{ latitude: p.lat, longitude: p.lng }}
+              onPress={() => setPickedId(p.id)}
+              zIndex={on ? 2 : 1}
+              tracksViewChanges={false}
+              accessibilityLabel={`${p.name}, ${PRODUCER_TYPE_LABEL[p.producer_type]}`}
+            >
+              <View
+                style={{
+                  width: 44,
+                  height: 44,
+                  borderRadius: 22,
+                  borderWidth: 3,
+                  borderColor: C.white,
+                  backgroundColor: on ? C.text : C.accent,
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <Icon name="map" size={20} color={on ? C.white : C.accentText} strokeWidth={1.9} />
+              </View>
+            </Marker>
+          );
+        })}
       </MapView>
 
       <View
-        style={{ position: "absolute", top: 60, left: 16, right: 16, zIndex: 5 }}
+        pointerEvents="box-none"
+        style={{
+          position: "absolute",
+          top: insets.top + 8,
+          left: 24,
+          right: 24,
+          flexDirection: "row",
+          flexWrap: "wrap",
+          justifyContent: "space-between",
+          gap: 10,
+        }}
       >
-        <MapHeader
-          query={query}
-          onQueryChange={setQuery}
-          filter={filter}
-          onFilterChange={setFilter}
-          count={filtered.length}
+        <View
+          style={{
+            minHeight: 48,
+            paddingHorizontal: 18,
+            borderRadius: 999,
+            backgroundColor: C.white,
+            justifyContent: "center",
+          }}
+        >
+          <Heading size={17}>Fresh food near you</Heading>
+        </View>
+        <AreaPill onPress={() => setChoosing(true)} />
+      </View>
+
+      <View
+        style={{
+          backgroundColor: C.white,
+          borderTopLeftRadius: 30,
+          borderTopRightRadius: 30,
+          paddingTop: 20,
+          paddingHorizontal: 24,
+          paddingBottom: bottom + 18,
+        }}
+      >
+        {!hasArea ? (
+          <View style={{ gap: 14 }}>
+            <Txt>Choose your area to see farm shops, markets and dairies around you.</Txt>
+            <PillButton label="Choose your area" onPress={() => setChoosing(true)} />
+          </View>
+        ) : place ? (
+          <PlaceDetails place={place} count={list.length} />
+        ) : places.isLoading ? (
+          <View style={{ flexDirection: "row", gap: 12, alignItems: "center" }}>
+            <ActivityIndicator color={C.text} />
+            <Txt color={C.muted}>Looking for places…</Txt>
+          </View>
+        ) : (
+          <View style={{ gap: 14 }}>
+            <Txt>
+              {places.isError
+                ? "We couldn’t load places. Check your connection."
+                : "We didn’t find any places near here."}
+            </Txt>
+            <PillButton label="Try again" onPress={() => void places.refetch()} />
+          </View>
+        )}
+      </View>
+
+      <AreaSheet visible={choosing} onClose={() => setChoosing(false)} />
+    </View>
+  );
+}
+
+function sourceNote(place: ProducerNearbyRow): string | null {
+  if (place.id.startsWith("osm-")) return "Place data © OpenStreetMap contributors.";
+  if (place.id.startsWith("fsa-")) return `Food Standards Agency list. ${OGL_CREDIT}`;
+  return null;
+}
+
+function PlaceDetails({ place, count }: { place: ProducerNearbyRow; count: number }) {
+  const router = useRouter();
+  const photo = place.photo_urls?.[0];
+  const listed = !place.id.startsWith("osm-") && !place.id.startsWith("fsa-");
+  const note = sourceNote(place);
+  const address = [place.address, place.postcode].filter(Boolean).join(", ");
+  return (
+    <View>
+      {photo ? (
+        <Image
+          source={{ uri: photo }}
+          style={{ width: "100%", height: 150, borderRadius: 20, marginBottom: 14 }}
+          resizeMode="cover"
         />
+      ) : null}
+      <View accessibilityLiveRegion="polite">
+        <Heading size={20}>{place.name}</Heading>
+        <Txt size={15} color={C.muted}>
+          {PRODUCER_TYPE_LABEL[place.producer_type]} · {aboutMiles(place.distance_km * 0.621371)}{" "}
+          away
+        </Txt>
+        {address ? (
+          <Txt size={14} color={C.muted} numberOfLines={2}>
+            {address}
+          </Txt>
+        ) : null}
       </View>
-
-      <View style={{ position: "absolute", right: 16, top: 180, zIndex: 5 }}>
-        <ZoomControls onLocate={onLocate} />
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 14 }}>
+        <PillButton
+          label="Directions"
+          onPress={() =>
+            void Linking.openURL(`https://maps.apple.com/?daddr=${place.lat},${place.lng}`)
+          }
+        />
+        {listed ? (
+          <PillButton
+            label="See details"
+            bg={C.fill}
+            color={C.text}
+            onPress={() => router.push({ pathname: "/producer/[id]", params: { id: place.id } })}
+          />
+        ) : null}
       </View>
-
-      <NearbySheet producers={filtered} />
-    </SafeAreaView>
+      <Note style={{ marginTop: 10 }}>
+        {count === 1 ? "1 place" : `${count} places`} within 50 miles. Check before you travel.
+        {note ? ` ${note}` : ""}
+      </Note>
+    </View>
   );
 }

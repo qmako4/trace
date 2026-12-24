@@ -47,6 +47,8 @@ const FIELDS = [
   "manufacturing_places",
   "labels_tags",
   "categories_tags",
+  "allergens_tags",
+  "traces_tags",
   "nutriments",
 ].join(",");
 
