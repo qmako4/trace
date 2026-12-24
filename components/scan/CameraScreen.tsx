@@ -12,6 +12,7 @@ import * as ImagePicker from "expo-image-picker";
 import { useFocusEffect, useRouter } from "expo-router";
 import { PillButton, Press, RoundButton, Txt } from "@/components/ui/kit";
 import { C } from "@/components/ui/theme";
+import { BARCODE_PATTERN } from "@/services/offRecord";
 import { useAuth } from "@/store/auth";
 import { usePendingScans } from "@/store/pendingScans";
 
@@ -39,14 +40,18 @@ export function CameraScreen({
   const [busy, setBusy] = useState(false);
   const camera = useRef<CameraView | null>(null);
   const handled = useRef(false);
+  const readyAt = useRef(0);
   const startScan = usePendingScans((s) => s.startScan);
 
   useFocusEffect(
     useCallback(() => {
       setFocused(true);
-      setMode(initialMode);
+      // Coming back from a scan result keeps the mode; a fresh visit resets it.
+      if (!handled.current) setMode(initialMode);
       setMessage(null);
       handled.current = false;
+      // The pack is often still in view, so don't rescan it straight away.
+      readyAt.current = Date.now() + 1500;
       return () => setFocused(false);
     }, [initialMode]),
   );
@@ -54,7 +59,8 @@ export function CameraScreen({
   const product = mode === "product";
 
   function onBarcode({ data }: { data: string }) {
-    if (handled.current) return;
+    // Packs also carry delivery and stock codes, which aren't product numbers.
+    if (handled.current || Date.now() < readyAt.current || !BARCODE_PATTERN.test(data)) return;
     handled.current = true;
     router.push({ pathname: "/scan-result", params: { barcode: data } });
   }
@@ -96,6 +102,7 @@ export function CameraScreen({
   }
 
   const granted = permission?.granted ?? false;
+  const denied = permission !== null && !granted;
   const blocked = permission !== null && !granted && !permission.canAskAgain;
 
   return (
@@ -136,7 +143,7 @@ export function CameraScreen({
             accessibilityRole="header"
             style={{ textAlign: "center" }}
           >
-            {!granted
+            {denied
               ? "Trace needs your camera"
               : product
                 ? "Scan the barcode"
@@ -148,7 +155,7 @@ export function CameraScreen({
             accessibilityLiveRegion="polite"
             style={{ textAlign: "center" }}
           >
-            {!granted
+            {denied
               ? "It’s used to read barcodes and photograph meals."
               : (message ??
                 (product ? "Hold the pack inside the frame." : "We’ll estimate the calories."))}

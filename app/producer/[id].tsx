@@ -4,6 +4,7 @@ import { useLocalSearchParams, useRouter, Stack } from "expo-router";
 import { useProducer, useToggleSaveProducer, useSavedProducersList } from "@/hooks/useProducers";
 import { AppText } from "@/components/ui/Text";
 import { useRequireAccount } from "@/hooks/useRequireAccount";
+import { RoundButton } from "@/components/ui/kit";
 import { Pill } from "@/components/ui/Pill";
 import { Button } from "@/components/ui/Button";
 import { ProducerHero } from "@/components/producer/ProducerHero";
@@ -22,16 +23,23 @@ export default function ProducerDetail() {
 
   const isSaved = saved.data?.some((p) => p.id === id) ?? false;
 
+  const back = () => (router.canGoBack() ? router.back() : router.replace("/(tabs)/map"));
+
   if (!producer.data) {
     return (
-      <SafeAreaView className="flex-1 bg-white items-center justify-center">
-        <AppText className="text-sub text-text-2">
-          {producer.isLoading
-            ? "Loading…"
-            : producer.isError
-              ? "Couldn't load producer."
-              : "Not found."}
-        </AppText>
+      <SafeAreaView className="flex-1 bg-white px-6">
+        <View style={{ paddingTop: 8 }}>
+          <RoundButton icon="chevron-left" label="Back" onPress={back} />
+        </View>
+        <View className="flex-1 items-center justify-center">
+          <AppText className="text-sub text-text-2">
+            {producer.isLoading
+              ? "Loading…"
+              : producer.isError
+                ? "Couldn't load producer."
+                : "Not found."}
+          </AppText>
+        </View>
       </SafeAreaView>
     );
   }
@@ -47,7 +55,7 @@ export default function ProducerDetail() {
         <ProducerHero
           photoUrl={p.photo_urls?.[0] ?? null}
           isSaved={isSaved}
-          onBack={() => router.back()}
+          onBack={back}
           onToggleSave={() => requireAccount("to save producers", () => toggle.mutate(p.id))}
         />
 

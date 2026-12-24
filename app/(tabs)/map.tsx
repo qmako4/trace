@@ -201,7 +201,7 @@ function PlaceDetails({ place, count }: { place: ProducerNearbyRow; count: numbe
         ) : null}
       </View>
       <Note style={{ marginTop: 10 }}>
-        {count === 1 ? "1 place" : `${count} places`} within 50 miles. Check before you travel.
+        Showing {count === 1 ? "1 place" : `${count} places`} within 50 miles. Check before you travel.
         {note ? ` ${note}` : ""}
       </Note>
     </View>

@@ -22,7 +22,7 @@ export function DairySection({ scrollToTop }: { scrollToTop: () => void }) {
   const lng = useLocation((s) => s.lng);
   const { locating, locate } = useLocateMe();
   const [near, setNear] = useState(false);
-  const [picked, setPicked] = useState<RawMilkFarm | null>(null);
+  const [pick, setPick] = useState<{ farm: RawMilkFarm; area: string } | null>(null);
   const [sheet, setSheet] = useState<{ open: boolean; note: string | null }>({
     open: false,
     note: null,
@@ -30,6 +30,10 @@ export function DairySection({ scrollToTop }: { scrollToTop: () => void }) {
 
   const you = useMemo(() => (lat !== null && lng !== null ? { lat, lng } : null), [lat, lng]);
   const closest = useMemo(() => (you ? farmsByDistance(you.lat, you.lng).slice(0, 5) : []), [you]);
+  // A farm picked for one area stops counting once the area changes.
+  const area = `${lat},${lng}`;
+  const picked = pick?.area === area ? pick.farm : null;
+  const setPicked = (f: RawMilkFarm | null) => setPick(f ? { farm: f, area } : null);
   const farm = picked ?? closest[0]?.farm ?? null;
 
   async function showNearMe() {
