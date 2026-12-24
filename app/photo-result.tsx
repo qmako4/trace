@@ -78,9 +78,9 @@ function Estimate({
           },
         });
       }
-      dismiss(scan.id);
       show("Added to today");
       onDone();
+      dismiss(scan.id);
     } catch {
       setFailed(true);
     }
@@ -150,8 +150,8 @@ function Estimate({
           bg={C.fill}
           color={C.text}
           onPress={() => {
-            dismiss(scan.id);
             router.replace("/photo-scan");
+            dismiss(scan.id);
           }}
         />
       </View>

@@ -17,9 +17,13 @@ interface AmountSheetProps {
 }
 
 export function AmountSheet({ item, unit, onClose }: AmountSheetProps) {
+  // Keep showing the last food while the sheet slides away.
+  const [last, setLast] = useState(item);
+  if (item && item !== last) setLast(item);
+  const shown = item ?? last;
   return (
     <Sheet visible={item !== null} onClose={onClose}>
-      {item ? <Body key={item.barcode} item={item} unit={unit} onClose={onClose} /> : null}
+      {shown ? <Body key={shown.barcode} item={shown} unit={unit} onClose={onClose} /> : null}
     </Sheet>
   );
 }

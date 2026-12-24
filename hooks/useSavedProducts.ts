@@ -13,15 +13,19 @@ export function useSavedProducts() {
   return {
     saved,
     isSaved: (barcode: string) => saved.some((p) => p.barcode === barcode),
-    toggle: (product: SavedProduct) =>
-      requireAccount("to save products", () => {
+    toggle: (product: SavedProduct) => {
+      const wasGuest = !userId;
+      return requireAccount("to save products", () => {
         // Read the id now: this may run just after signing up.
         const id = useAuth.getState().user?.id;
         if (!id) return;
         const { saved: all, toggleSaved } = useDeviceData.getState();
         const had = all[id]?.some((p) => p.barcode === product.barcode) ?? false;
-        toggleSaved(id, product);
-        useToast.getState().show(had ? "Removed from saved" : "Saved");
-      }),
+        // A guest who taps the heart and then signs in wants it saved, even
+        // if this account had it already.
+        if (!(wasGuest && had)) toggleSaved(id, product);
+        useToast.getState().show(had && !wasGuest ? "Removed from saved" : "Saved");
+      });
+    },
   };
 }

@@ -35,8 +35,8 @@ export function foodItemFrom({ product, score }: ScanResult, barcode: string): F
   const kcal = n["energy-kcal_100g"];
   return {
     barcode,
-    product_name: product.product_name ?? null,
-    brand: product.brands ?? null,
+    product_name: product.product_name || null,
+    brand: product.brands || null,
     score: score?.score ?? null,
     nova_classification: product.nova_group ?? null,
     product_image_url: product.image_front_url ?? product.image_url ?? null,
@@ -62,7 +62,21 @@ function localRow(item: FoodItem, portions: number, logged: boolean): ScanHistor
 
 // Guests (and builds with no backend) keep rows on the phone. Signed-in
 // users' rows go to Supabase.
-async function storeRow(item: FoodItem, portions: number, logged: boolean): Promise<void> {
+async function storeRow(food: FoodItem, portions: number, logged: boolean): Promise<void> {
+  // Callers may pass a whole history row. Copy only the food, or the old
+  // row's id and date would come along and the insert would clash.
+  const item: FoodItem = {
+    barcode: food.barcode,
+    product_name: food.product_name,
+    brand: food.brand,
+    score: food.score,
+    nova_classification: food.nova_classification,
+    product_image_url: food.product_image_url,
+    kcal: food.kcal,
+    protein_g: food.protein_g,
+    carbs_g: food.carbs_g,
+    fat_g: food.fat_g,
+  };
   const userId = useAuth.getState().user?.id;
   if (isDemoMode || !userId) {
     useDeviceData.getState().addRow(localRow(item, portions, logged));

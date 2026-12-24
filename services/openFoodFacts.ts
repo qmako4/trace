@@ -64,7 +64,9 @@ async function tryLookup(baseUrl: string, barcode: string): Promise<OFFProduct |
   const res = await fetch(url, {
     headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
   });
-  if (!res.ok) return null;
+  if (res.status === 404) return null;
+  // Anything else is a problem at their end, not an unknown product.
+  if (!res.ok) throw new Error(`Open Food Facts returned ${res.status}`);
   const json = (await res.json()) as { status: 0 | 1; product?: OFFProduct };
   if (json.status !== 1 || !json.product) return null;
   return json.product;

@@ -77,7 +77,11 @@ export async function getOsmProducersNearby(
     try {
       const res = await fetch(endpoint, {
         method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        headers: {
+          "Content-Type": "application/x-www-form-urlencoded",
+          // Overpass turns away requests that don't say which app they're from.
+          "User-Agent": "Trace/0.1 (mobile app)",
+        },
         body: `data=${encodeURIComponent(data)}`,
       });
       if (!res.ok) {
