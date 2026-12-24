@@ -116,13 +116,15 @@ export async function getOsmProducersNearby(
         .filter((p): p is ProducerNearbyRow => p !== null)
         .sort((a, b) => a.distance_km - b.distance_km);
       console.log(`[osm] ${endpoint} returned ${rows.length} producers near ${lat},${lng}`);
+      // Some mirrors only hold one country, so an empty answer may not be final.
+      if (rows.length === 0) continue;
       return rows;
     } catch (e) {
       console.warn(`[osm] ${endpoint} threw:`, e instanceof Error ? e.message : String(e));
       continue;
     }
   }
-  console.warn("[osm] all Overpass endpoints failed");
+  console.warn("[osm] no Overpass endpoint had places here");
   return [];
 }
 
