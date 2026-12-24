@@ -32,6 +32,8 @@ export type IconName =
   | "minus"
   | "locate"
   | "bolt"
+  | "flame"
+  | "camera"
   | "sun";
 
 interface IconProps {
@@ -223,6 +225,20 @@ function render(name: IconName, p: CommonProps, color: string) {
           <Line x1="2" y1="12" x2="5" y2="12" {...p} />
           <Line x1="19" y1="12" x2="22" y2="12" {...p} />
         </>
+      );
+    case "camera":
+      return (
+        <>
+          <Path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z" {...p} />
+          <Circle cx="12" cy="13.5" r="3.5" {...p} />
+        </>
+      );
+    case "flame":
+      return (
+        <Path
+          d="M12 22c4 0 7-2.8 7-6.8 0-3.4-2.2-5.6-3.6-7.4-.4 1.6-1.3 2.8-2.6 3.4C13 7.6 11.6 4.4 9 2.5c.2 2.8-1.3 4.9-2.8 6.8C4.9 11 5 12.5 5 15.2 5 19.2 8 22 12 22z"
+          {...p}
+        />
       );
     case "bolt":
       return <Path d="M13 2 4 14h6l-1 8 9-12h-6z" {...p} fill={color} />;

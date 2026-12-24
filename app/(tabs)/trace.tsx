@@ -18,7 +18,6 @@ import { DemoBanner } from "@/components/ui/DemoBanner";
 import { SectionHeader } from "@/components/ui/SectionHeader";
 import { EnvGrid } from "@/components/env/EnvGrid";
 import { CheckAnotherPlace } from "@/components/history/CheckAnotherPlace";
-import { TodayCard } from "@/components/today/TodayCard";
 import { PendingScansBanner } from "@/components/today/PendingScansBanner";
 import { RecentlyChecked } from "@/components/history/RecentlyChecked";
 import { TracedToSource } from "@/components/history/TracedToSource";
@@ -116,11 +115,6 @@ export default function TraceHome() {
             <AppText variant="largeTitle" style={{ marginTop: 4 }}>
               Today
             </AppText>
-          </Animated.View>
-
-          <Animated.View entering={enter(1)}>
-            <SectionHeader title="Your day" actionLabel="Edit targets" onActionPress={() => router.push("/targets")} />
-            <TodayCard onPress={() => router.push("/targets")} />
           </Animated.View>
 
           <Animated.View entering={enter(2)}>

@@ -30,6 +30,10 @@ export default function Saved() {
     return (
       <SafeAreaView edges={["top"]} className="flex-1 bg-[#f2f3f7]">
         <View className="px-5 pt-3">
+          <Pressable onPress={() => router.navigate("/(tabs)/profile")} hitSlop={8} className="flex-row items-center" style={{ gap: 4, marginBottom: 6 }}>
+            <Icon name="chevron-right" size={13} color="#007aff" strokeWidth={2.4} style={{ transform: [{ rotate: "180deg" }] }} />
+            <AppText className="text-sub font-sans-medium text-action">Profile</AppText>
+          </Pressable>
           <AppText variant="largeTitle">Saved</AppText>
         </View>
         <View style={{ paddingTop: 24 }}>
@@ -45,6 +49,10 @@ export default function Saved() {
   return (
     <SafeAreaView edges={["top"]} className="flex-1 bg-[#f2f3f7]">
       <View className="px-5 pt-3">
+        <Pressable onPress={() => router.navigate("/(tabs)/profile")} hitSlop={8} className="flex-row items-center" style={{ gap: 4, marginBottom: 6 }}>
+          <Icon name="chevron-right" size={13} color="#007aff" strokeWidth={2.4} style={{ transform: [{ rotate: "180deg" }] }} />
+          <AppText className="text-sub font-sans-medium text-action">Profile</AppText>
+        </Pressable>
         <AppText variant="largeTitle">Saved</AppText>
       </View>
 
