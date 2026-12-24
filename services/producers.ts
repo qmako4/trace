@@ -29,8 +29,9 @@ export async function getSavedProducers(userId: string): Promise<ProducerRow[]> 
     .select("producer_id, producers(*)")
     .eq("user_id", userId);
   if (error) throw error;
+  // The untyped client guesses a list here, but each row links to one producer.
   type Row = { producer_id: string; producers: ProducerRow | null };
-  return ((data ?? []) as Row[]).map((r) => r.producers).filter((p): p is ProducerRow => p !== null);
+  return ((data ?? []) as unknown as Row[]).map((r) => r.producers).filter((p): p is ProducerRow => p !== null);
 }
 
 export async function toggleSaveProducer(userId: string, producerId: string): Promise<boolean> {

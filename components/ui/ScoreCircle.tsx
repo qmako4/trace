@@ -1,7 +1,6 @@
 // Small score circle for list rows — 44×44 thin-ring style with the
 // score number inside. Colour band derived from value.
 
-import { View } from "react-native";
 import { Ring } from "./Ring";
 import { AppText } from "./Text";
 import { bandForScore, colourForBand } from "@/services/scoring";
