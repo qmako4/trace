@@ -29,6 +29,14 @@ test("describes only what the pack says", () => {
   assert.deepEqual(parseIngredients(null), []);
 });
 
+test("copes with a missing bracket and pack wording in the list", () => {
+  assert.deepEqual(
+    parseIngredients("Water, Sweeteners (Sucralose, Preservatives (E202, E223), Emmental -, Made using British pork, Per one slice 100g")
+      .map((g) => g.name),
+    ["Water", "Sweeteners", "Preservatives", "Emmental"],
+  );
+});
+
 test("flags an ingredient the user asked about", () => {
   const r = checkFlags(product({ ingredients_text: "Sugar, _whole milk powder_, hazelnuts" }), ["Milk", "Nuts", "Egg"]);
   assert.deepEqual(r.hits.map((h) => [h.flag, h.kind]), [["Milk", "contains"], ["Nuts", "contains"]]);
