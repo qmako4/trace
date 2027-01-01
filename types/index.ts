@@ -46,13 +46,18 @@ export type ScoreBand = "good" | "warn" | "bad";
 
 export interface TraceScore {
   score: number; // 0–100
+  // What the parts added up to, when the ultra-processed cap lowered it.
+  cappedFrom: number | null;
   verdict: Verdict;
   explanation: string;
   breakdown: {
     nova: { tier: 1 | 2 | 3 | 4; score: number };
-    additives: { count: number; risk: "low" | "medium" | "high"; score: number };
+    // Nulls mean Open Food Facts has no additive information, not "none".
+    additives:
+      | { count: number; risk: "low" | "medium" | "high"; score: number }
+      | { count: null; risk: "unknown"; score: null };
     provenance: { status: "verified" | "unknown" | "imported"; score: number };
-    nutrition: { score: number; notes: string };
+    nutrition: { score: number; notes: string; basis: "food" | "drink" };
     certifications: string[];
   };
 }

@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getProductByBarcode } from "@/services/openFoodFacts";
-import { calculateTraceScore } from "@/services/scoring";
+import { scoreIfKnown } from "@/services/scoring";
 import { supabase } from "@/services/supabase";
 import { isDemoMode } from "@/services/demoMode";
 import { useAuth } from "@/store/auth";
@@ -10,8 +10,7 @@ import type { OFFProduct, ScanHistoryRow, TraceScore } from "@/types";
 
 export interface ScanResult {
   product: OFFProduct;
-  // Null when Open Food Facts has no processing group for the product.
-  // That is half of the score, so without it we'd be guessing.
+  // Null when there's no processing group, see services/scoring.ts.
   score: TraceScore | null;
 }
 
@@ -100,8 +99,7 @@ export function useScan() {
         nova_group: found.nova_group ?? null,
         nutriments: found.nutriments ?? {},
       };
-      const score =
-        product.nova_group === null ? null : calculateTraceScore(product, "supermarket");
+      const score = scoreIfKnown(product, "supermarket");
       const result = { product, score };
       // Failing to keep the history shouldn't hide the result.
       await storeRow(foodItemFrom(result, barcode), 1, false).catch((e) => {

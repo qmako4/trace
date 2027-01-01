@@ -35,7 +35,9 @@ export function BreakdownList({ score }: BreakdownListProps) {
     {
       caption: "ADDITIVES",
       verdict:
-        score.breakdown.additives.count === 0
+        score.breakdown.additives.count === null
+          ? "Additive information is missing."
+          : score.breakdown.additives.count === 0
           ? "None."
           : `${score.breakdown.additives.count} additive${score.breakdown.additives.count === 1 ? "" : "s"}.`,
       status:
@@ -43,9 +45,13 @@ export function BreakdownList({ score }: BreakdownListProps) {
           ? "ok"
           : score.breakdown.additives.risk === "medium"
             ? "warn"
-            : "bad",
+            : score.breakdown.additives.risk === "unknown"
+              ? "warn"
+              : "bad",
       pill:
-        score.breakdown.additives.risk === "low"
+        score.breakdown.additives.risk === "unknown"
+          ? "Unknown"
+          : score.breakdown.additives.risk === "low"
           ? "Low risk"
           : score.breakdown.additives.risk === "medium"
             ? "Some risk"

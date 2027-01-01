@@ -6,17 +6,25 @@
 //     of São Paulo (2019). Adopted by FAO, WHO and multiple national
 //     health bodies. Open Food Facts auto-derives the NOVA group from
 //     the ingredient list.
+//     Ultra-processed products (NOVA 4) can't score above 39, so they
+//     always land in the "Low" band.
 //   15% Additive count and EFSA risk
 //     EFSA — European Food Safety Authority (efsa.europa.eu) publishes
 //     official EU safety opinions per additive. OFF cross-references its
 //     additives_tags against EFSA opinions.
 //   15% Ingredient quality (proxied by NOVA + additive density here)
+//     When OFF has no additive information, both 15% parts are left out
+//     and the other weights are scaled up to 100%.
 //   10% Provenance — boosted when the product is sourced from a
 //        verified local producer (passed in via `source`).
-//   10% Nutrient density — sugar/salt/sat-fat/fibre/protein per 100g
-//        against the FSA Eatwell Guide.
+//   10% Nutrient density — sugar/salt/sat-fat/fibre/protein per 100g, or
+//        per 100ml for drinks, using the UK front-of-pack label limits.
 
 import type { OFFProduct, TraceScore } from "@/types";
+import { isDrink, LIMITS } from "./ingredients";
+
+// Highest score an ultra-processed product can get: the top of "Low".
+export const ULTRA_PROCESSED_CAP = 39;
 
 // EFSA-flagged additives the app treats as "high risk" — short list for
 // v0.1, drawn from EFSA re-evaluation opinions and the UK Food Standards
@@ -59,13 +67,10 @@ function scoreFromNova(nova: 1 | 2 | 3 | 4 | null): number {
   return { 1: 100, 2: 85, 3: 55, 4: 25 }[nova];
 }
 
-function scoreFromAdditives(product: OFFProduct): {
-  score: number;
-  risk: "low" | "medium" | "high";
-  count: number;
-} {
-  const count = product.additives_n ?? 0;
+function scoreFromAdditives(product: OFFProduct): TraceScore["breakdown"]["additives"] {
   const tags = product.additives_tags ?? [];
+  // Null means OFF doesn't say, which is not the same as none.
+  const listed = product.additives_n ?? (tags.length > 0 ? tags.length : null);
   const highRiskHits = tags.filter((t) => HIGH_RISK_ADDITIVES.has(t)).length;
 
   // For cosmetics, ingredient string is the better signal (additives_n
@@ -76,6 +81,8 @@ function scoreFromAdditives(product: OFFProduct): {
   ).length;
 
   const totalHits = highRiskHits + cosmeticHits;
+  if (listed === null && totalHits === 0) return { score: null, risk: "unknown", count: null };
+  const count = listed ?? 0;
 
   let risk: "low" | "medium" | "high";
   if (totalHits > 0 || count >= 5) {
@@ -110,27 +117,33 @@ function scoreFromProvenance(
   return { score: 55, status: "imported" };
 }
 
-function scoreFromNutrition(product: OFFProduct): { score: number; notes: string } {
+function scoreFromNutrition(product: OFFProduct): TraceScore["breakdown"]["nutrition"] {
   const n = product.nutriments;
+  const drink = isDrink(product);
+  const limits = drink ? LIMITS.drink : LIMITS.food;
   let score = 70;
   const notes: string[] = [];
 
   if (typeof n.sugars_100g === "number") {
-    if (n.sugars_100g > 22.5) {
+    const [low, high] = limits.Sugars;
+    if (n.sugars_100g > high) {
       score -= 18;
       notes.push("high sugar");
-    } else if (n.sugars_100g < 5) {
+    } else if (drink ? n.sugars_100g <= low : n.sugars_100g < low) {
       score += 6;
+    } else if (drink) {
+      score -= 9;
+      notes.push("medium sugar");
     }
   }
   if (typeof n.salt_100g === "number") {
-    if (n.salt_100g > 1.5) {
+    if (n.salt_100g > limits.Salt[1]) {
       score -= 12;
       notes.push("high salt");
     }
   }
   if (typeof n["saturated-fat_100g"] === "number") {
-    if (n["saturated-fat_100g"] > 5) {
+    if (n["saturated-fat_100g"] > limits.Saturates[1]) {
       score -= 10;
       notes.push("high saturated fat");
     }
@@ -146,6 +159,7 @@ function scoreFromNutrition(product: OFFProduct): { score: number; notes: string
   return {
     score: Math.max(0, Math.min(100, score)),
     notes: notes.join(", ") || "balanced macros",
+    basis: drink ? "drink" : "food",
   };
 }
 
@@ -177,9 +191,9 @@ function explanationFor(score: TraceScore): string {
   else if (v === "processed") parts.push("Processed.");
   else parts.push("Ultra-processed.");
 
-  if (score.breakdown.additives.count > 0) {
-    parts.push(`${score.breakdown.additives.count} additives`);
-  }
+  const { count } = score.breakdown.additives;
+  if (count === null) parts.push("additive information missing");
+  else if (count > 0) parts.push(`${count} additives`);
   if (score.breakdown.provenance.status === "verified") {
     parts.push("UK provenance");
   } else if (score.breakdown.provenance.status === "imported") {
@@ -189,6 +203,15 @@ function explanationFor(score: TraceScore): string {
     parts.push(score.breakdown.certifications[0]);
   }
   return parts.join(" · ");
+}
+
+// Null when Open Food Facts has no processing group for the product. That
+// is half of the score, so without it we'd be guessing.
+export function scoreIfKnown(
+  product: OFFProduct,
+  source?: "supermarket" | "producer",
+): TraceScore | null {
+  return product.nova_group == null ? null : calculateTraceScore(product, source);
 }
 
 export function calculateTraceScore(
@@ -204,15 +227,19 @@ export function calculateTraceScore(
 
   // Weighted total — ingredient-quality slot folds into NOVA+additives
   // (50% + 15%) since OFF's ingredient parsing already drives both.
+  const known = nova.score * 0.5 + provenance.score * 0.1 + nutrition.score * 0.1;
   const weighted =
-    nova.score * 0.5 +
-    additives.score * 0.15 +
-    additives.score * 0.15 + // ingredient quality proxy
-    provenance.score * 0.1 +
-    nutrition.score * 0.1;
+    additives.score === null
+      ? known / 0.7
+      : known +
+        additives.score * 0.15 +
+        additives.score * 0.15; // ingredient quality proxy
+  const total = Math.round(weighted);
+  const capped = product.nova_group === 4 && total > ULTRA_PROCESSED_CAP;
 
   const score: TraceScore = {
-    score: Math.round(weighted),
+    score: capped ? ULTRA_PROCESSED_CAP : total,
+    cappedFrom: capped ? total : null,
     verdict: verdictFor(product.nova_group),
     explanation: "",
     breakdown: {

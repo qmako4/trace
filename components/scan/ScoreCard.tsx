@@ -3,6 +3,7 @@ import { Linking, View } from "react-native";
 import { Icon } from "@/components/ui/Icon";
 import { cardStyle, Heading, PillButton, Press, Sheet, Txt } from "@/components/ui/kit";
 import { C, SCORE_LEVELS, scoreLevel } from "@/components/ui/theme";
+import { ULTRA_PROCESSED_CAP } from "@/services/scoring";
 import type { TraceScore } from "@/types";
 
 export function ScoreCard({ score }: { score: TraceScore | null }) {
@@ -122,25 +123,34 @@ interface HowSheetProps {
   onClose: () => void;
 }
 
-// Mirrors the weights in services/scoring.ts.
+// Mirrors the rules in services/scoring.ts.
 export function HowSheet({ visible, score, onClose }: HowSheetProps) {
   const b = score?.breakdown;
+  // Without additive information the other parts are scaled up: 50, 10 and
+  // 10 out of 70.
+  const noAdditives = b?.additives.count === null;
+  const small = noAdditives ? "About 14%" : "10%";
+  const drink = b?.nutrition.basis === "drink";
   const parts = [
     {
       name: "How processed it is",
-      share: "Half the score",
+      share: noAdditives ? "About 71%" : "Half the score",
       mine: b ? `NOVA group ${b.nova.tier} of 4` : null,
       points: b?.nova.score,
     },
     {
       name: "Additives",
-      share: "30%",
-      mine: b ? `${b.additives.count} counted` : null,
-      points: b?.additives.score,
+      share: noAdditives ? "Left out" : "30%",
+      mine: b
+        ? b.additives.count === null
+          ? "Additive information is missing"
+          : `${b.additives.count} counted`
+        : null,
+      points: b?.additives.score ?? undefined,
     },
     {
       name: "Where it’s sold",
-      share: "10%",
+      share: small,
       mine: b
         ? {
             verified: "Listed as sold in the UK",
@@ -151,8 +161,8 @@ export function HowSheet({ visible, score, onClose }: HowSheetProps) {
       points: b?.provenance.score,
     },
     {
-      name: "Nutrition per 100 g",
-      share: "10%",
+      name: b ? `Nutrition per 100 ${drink ? "ml" : "g"}` : "Nutrition per 100 g or 100 ml",
+      share: small,
       mine: b ? "Sugar, salt, saturated fat, fibre and protein" : null,
       points: b?.nutrition.score,
     },
@@ -187,7 +197,19 @@ export function HowSheet({ visible, score, onClose }: HowSheetProps) {
           </View>
         ))}
       </View>
+      {score?.cappedFrom != null ? (
+        <Txt size={15} weight={600} leading={1.5} style={{ marginTop: 14 }}>
+          The parts add up to {score.cappedFrom}, but this product is ultra-processed, so its score
+          stops at {ULTRA_PROCESSED_CAP}.
+        </Txt>
+      ) : null}
       <Txt size={15} color={C.muted} leading={1.5} style={{ marginTop: 14 }}>
+        Ultra-processed products (NOVA group 4) can’t score above {ULTRA_PROCESSED_CAP}, so they
+        always show as Low. If additive information is missing, we leave that part out and the
+        others count for more. Ready-to-drink products use the UK label limits for drinks, and
+        everything else uses the limits for food.
+      </Txt>
+      <Txt size={15} color={C.muted} leading={1.5} style={{ marginTop: 10 }}>
         These are Trace’s own rules and they’re still being reviewed. The score describes what’s
         listed on the pack. It isn’t medical advice. Product facts come from Open Food Facts.
       </Txt>
