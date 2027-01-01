@@ -2,23 +2,22 @@
 // buttons to move around. Uses Apple Maps on iPhone, so it needs no key and
 // works in Expo Go.
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { View } from "react-native";
 import MapView, { Marker } from "react-native-maps";
+import { MapButtons } from "@/components/map/MapButtons";
 import { MilkBottle } from "@/components/map/MilkBottle";
-import { Chip, RoundButton, Txt } from "@/components/ui/kit";
+import { Chip } from "@/components/ui/kit";
 import { C } from "@/components/ui/theme";
 import {
-  groupFarms,
+  pinSize,
+  regionAbove,
   regionAround,
   spreadSamePlace,
-  zoomStep,
-  type FarmGroup,
   type MapRegion,
-} from "@/services/mapGroups";
+} from "@/services/mapRegion";
 import { farmsByDistance, RAW_MILK_FARMS, type RawMilkFarm } from "@/services/rawMilk";
 
-const HEIGHT = 420;
 const DESIGN_WIDTH = 342;
 const FARMS = spreadSamePlace(RAW_MILK_FARMS);
 const ALL_UK: MapRegion = {
@@ -37,18 +36,23 @@ interface Place {
 }
 
 // Where the map should go. A new object moves the map, even to the same place.
-export type MapFocus = { to: "uk" } | { to: "near" } | { to: "farm"; farm: RawMilkFarm };
+export type MapFocus =
+  { to: "uk" } | { to: "near" } | { to: "farm"; farm: RawMilkFarm; cover: number; closer: boolean };
 
 interface RawMilkMapProps {
+  height: number;
+  inset: number; // points at the bottom that sit behind the sheet
   focus: MapFocus;
   you: Place | null;
   selected: RawMilkFarm | null;
-  onSelect: (farm: RawMilkFarm) => void;
+  locating: boolean;
+  area: ReactNode;
+  onSelect: (farm: RawMilkFarm, closer: boolean) => void; // closer: zoom in on it
   onAll: () => void;
   onNear: () => void;
 }
 
-function regionFor(focus: MapFocus, you: Place | null): MapRegion {
+function areaFor(focus: MapFocus, you: Place | null): MapRegion {
   if (focus.to === "farm") return regionAround([focus.farm], 0.12);
   if (focus.to === "near" && you) {
     const closest = farmsByDistance(you.lat, you.lng).slice(0, 5);
@@ -62,21 +66,27 @@ function regionFor(focus: MapFocus, you: Place | null): MapRegion {
   return ALL_UK;
 }
 
-export function RawMilkMap({ focus, you, selected, onSelect, onAll, onNear }: RawMilkMapProps) {
+export function RawMilkMap({
+  height,
+  inset,
+  focus,
+  you,
+  selected,
+  locating,
+  area,
+  onSelect,
+  onAll,
+  onNear,
+}: RawMilkMapProps) {
   const map = useRef<MapView>(null);
   const [width, setWidth] = useState(DESIGN_WIDTH);
-  const [region, setRegion] = useState<MapRegion>(() => regionFor(focus, you));
-  const [start] = useState(region);
-  const target = useRef(region); // where the map is heading, for quick repeat taps
-
-  const zoom = zoomStep(region, width);
-  const groups = useMemo(() => groupFarms(FARMS, zoom), [zoom]);
-  const wide = region.longitudeDelta > WIDE;
-  const nearYou =
-    !wide &&
-    you !== null &&
-    Math.abs(you.lat - region.latitude) < region.latitudeDelta / 4 &&
-    Math.abs(you.lng - region.longitude) < region.longitudeDelta / 4;
+  const [start] = useState<MapRegion>(() =>
+    regionAbove(areaFor(focus, you), DESIGN_WIDTH, height, inset),
+  );
+  const target = useRef(start); // where the map is heading, for quick repeat taps
+  // Only these follow the map, so panning doesn't redraw every pin.
+  const [size, setSize] = useState(() => pinSize(start, DESIGN_WIDTH));
+  const [wide, setWide] = useState(start.longitudeDelta > WIDE);
 
   function go(next: MapRegion) {
     target.current = next;
@@ -84,7 +94,21 @@ export function RawMilkMap({ focus, you, selected, onSelect, onAll, onNear }: Ra
   }
 
   useEffect(() => {
-    go(regionFor(focus, you));
+    const cover = focus.to === "farm" ? focus.cover : inset;
+    if (focus.to === "farm" && !focus.closer) {
+      // Tapped on the map: keep the zoom and bring the pin into view.
+      const { latitudeDelta, longitudeDelta } = target.current;
+      go({
+        longitude: focus.farm.lng,
+        latitude: focus.farm.lat - (cover / 2 / height) * latitudeDelta,
+        latitudeDelta,
+        longitudeDelta,
+      });
+      return;
+    }
+    go(regionAbove(areaFor(focus, you), width, height, cover));
+    // Only a new focus or area moves the map, not a change of size.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focus, you]);
 
   function zoomBy(factor: number) {
@@ -98,14 +122,9 @@ export function RawMilkMap({ focus, you, selected, onSelect, onAll, onNear }: Ra
     });
   }
 
-  function onPin(group: FarmGroup) {
-    if (group.farms.length > 1) go(regionAround(group.farms));
-    else onSelect(group.farms[0]);
-  }
-
   return (
     <View
-      style={{ height: HEIGHT, backgroundColor: C.mist, overflow: "hidden" }}
+      style={{ height, backgroundColor: C.mist, overflow: "hidden" }}
       onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
     >
       <MapView
@@ -114,7 +133,8 @@ export function RawMilkMap({ focus, you, selected, onSelect, onAll, onNear }: Ra
         initialRegion={start}
         onRegionChangeComplete={(r) => {
           target.current = r;
-          setRegion(r);
+          setSize(pinSize(r, width));
+          setWide(r.longitudeDelta > WIDE);
         }}
         rotateEnabled={false}
         pitchEnabled={false}
@@ -122,25 +142,20 @@ export function RawMilkMap({ focus, you, selected, onSelect, onAll, onNear }: Ra
         toolbarEnabled={false}
         accessibilityLabel={`Map of ${FARMS.length} farms in the UK registered to sell raw milk. The closest ones are listed below.`}
       >
-        {groups.map((g) => {
-          const on = g.farms.some((f) => f.id === selected?.id);
-          const count = g.farms.length;
+        {FARMS.map((farm) => {
+          const on = farm.id === selected?.id;
           return (
             <Marker
               // The look of a marker is fixed once drawn, so redraw on change.
-              key={`${g.key}-${on ? "on" : "off"}`}
-              coordinate={{ latitude: g.lat, longitude: g.lng }}
+              key={`${farm.id}-${on ? "on" : size}`}
+              coordinate={{ latitude: farm.lat, longitude: farm.lng }}
               anchor={{ x: 0.5, y: 0.5 }}
-              onPress={() => onPin(g)}
+              onPress={() => onSelect(farm, size === "dot")}
               zIndex={on ? 2 : 1}
               tracksViewChanges={false}
-              accessibilityLabel={
-                count > 1
-                  ? `${count} farms close together. Zoom in`
-                  : `${g.farms[0].name}, sells raw milk`
-              }
+              accessibilityLabel={`${farm.name}, sells raw milk`}
             >
-              <MilkBottle selected={on} count={count} />
+              <MilkBottle selected={on} size={size} />
             </Marker>
           );
         })}
@@ -156,44 +171,22 @@ export function RawMilkMap({ focus, you, selected, onSelect, onAll, onNear }: Ra
           </Marker>
         ) : null}
       </MapView>
-      <View style={{ position: "absolute", right: 12, top: 12, gap: 8 }}>
+      <View
+        pointerEvents="box-none"
+        style={{
+          position: "absolute",
+          left: 16,
+          right: 16,
+          top: 14,
+          flexDirection: "row",
+          justifyContent: "space-between",
+          gap: 10,
+        }}
+      >
+        {area}
         <Chip label="All UK" on={wide} onPress={onAll} />
-        <Chip label="Near me" on={nearYou} onPress={onNear} />
       </View>
-      <View style={{ position: "absolute", right: 12, bottom: 12, gap: 8 }}>
-        <RoundButton
-          icon="plus"
-          label="Zoom in"
-          size={44}
-          bg={C.white}
-          onPress={() => zoomBy(0.5)}
-        />
-        <RoundButton
-          icon="minus"
-          label="Zoom out"
-          size={44}
-          bg={C.white}
-          onPress={() => zoomBy(2)}
-        />
-      </View>
-      {wide ? (
-        <View
-          pointerEvents="none"
-          style={{
-            position: "absolute",
-            left: 12,
-            top: 12,
-            paddingHorizontal: 12,
-            paddingVertical: 6,
-            borderRadius: 999,
-            backgroundColor: C.white,
-          }}
-        >
-          <Txt size={13} weight={600} maxFontSizeMultiplier={1.5}>
-            Not sold in Scotland
-          </Txt>
-        </View>
-      ) : null}
+      <MapButtons bottom={inset + 16} locating={locating} onZoom={zoomBy} onNear={onNear} />
     </View>
   );
 }

@@ -7,9 +7,10 @@ interface SearchFieldProps {
   onChange: (v: string) => void;
   placeholder: string;
   onSubmit?: () => void;
+  onFocus?: () => void;
 }
 
-export function SearchField({ value, onChange, placeholder, onSubmit }: SearchFieldProps) {
+export function SearchField({ value, onChange, placeholder, onSubmit, onFocus }: SearchFieldProps) {
   return (
     <View
       style={{
@@ -27,6 +28,7 @@ export function SearchField({ value, onChange, placeholder, onSubmit }: SearchFi
         value={value}
         onChangeText={onChange}
         onSubmitEditing={onSubmit}
+        onFocus={onFocus}
         placeholder={placeholder}
         placeholderTextColor={C.muted}
         accessibilityLabel={placeholder}

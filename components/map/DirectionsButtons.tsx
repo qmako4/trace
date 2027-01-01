@@ -9,17 +9,21 @@ import { C } from "@/components/ui/theme";
 export function DirectionsButtons({ to }: { to: string }) {
   const place = encodeURIComponent(to);
   return (
-    <View style={{ marginTop: 14, gap: 8 }}>
+    <View style={{ gap: 8 }}>
       <Txt size={15} weight={600}>
         Get directions
       </Txt>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+      <View style={{ flexDirection: "row", gap: 10 }}>
         <PillButton
           label="Apple Maps"
+          height={50}
+          style={{ flex: 1, paddingHorizontal: 10 }}
           onPress={() => void Linking.openURL(`https://maps.apple.com/?daddr=${place}`)}
         />
         <PillButton
           label="Google Maps"
+          height={50}
+          style={{ flex: 1, paddingHorizontal: 10 }}
           bg={C.fill}
           color={C.text}
           onPress={() =>

@@ -18,7 +18,7 @@ const CITIES = [
   { city: "Belfast", region: "Northern Ireland", lat: 54.5973, lng: -5.9301 },
 ];
 
-export function AreaPill({ onPress }: { onPress: () => void }) {
+export function AreaPill({ onPress, bg = C.fill }: { onPress: () => void; bg?: string }) {
   const city = useLocation((s) => s.city);
   return (
     <Press
@@ -30,7 +30,7 @@ export function AreaPill({ onPress }: { onPress: () => void }) {
         paddingLeft: 18,
         paddingRight: 14,
         borderRadius: 999,
-        backgroundColor: C.fill,
+        backgroundColor: bg,
         flexDirection: "row",
         alignItems: "center",
         gap: 8,

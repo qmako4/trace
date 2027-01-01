@@ -8,14 +8,14 @@ import { farmHours, longDate } from "@/services/rawMilk";
 export function FarmHours({ farmId }: { farmId: string }) {
   const hours = farmHours(farmId);
   return (
-    <View style={{ marginTop: 12 }}>
+    <View>
       <Txt size={15} weight={600}>
         Opening times{hours ? ` · ${hours.what}` : ""}
       </Txt>
       {hours ? (
         <>
           {hours.lines.map((line) => (
-            <Txt key={line} size={14}>
+            <Txt key={line} size={15}>
               {line}
             </Txt>
           ))}
@@ -32,7 +32,7 @@ export function FarmHours({ farmId }: { farmId: string }) {
           </Press>
         </>
       ) : (
-        <Txt size={14} color={C.muted}>
+        <Txt size={15} color={C.muted}>
           Times not listed. Contact the farm before you go.
         </Txt>
       )}

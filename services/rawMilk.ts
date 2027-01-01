@@ -63,3 +63,26 @@ export function farmsByDistance(
     miles: milesBetween(lat, lng, farm.lat, farm.lng),
   })).sort((a, b) => a.miles - b.miles);
 }
+
+export interface FarmNearby {
+  farm: RawMilkFarm;
+  miles: number | null;
+}
+
+// Farms whose name, address, postcode or animals contain every word typed.
+// Closest first when we know where you are, otherwise by name.
+export function findFarms(query: string, you: { lat: number; lng: number } | null): FarmNearby[] {
+  const words = query
+    .toLowerCase()
+    .split(/[\s,]+/)
+    .filter(Boolean);
+  const all = you
+    ? farmsByDistance(you.lat, you.lng)
+    : [...RAW_MILK_FARMS]
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .map((farm) => ({ farm, miles: null }));
+  return all.filter(({ farm }) => {
+    const text = `${farm.name} ${farm.address} ${farm.postcode} ${farm.animals}`.toLowerCase();
+    return words.every((w) => text.includes(w));
+  });
+}

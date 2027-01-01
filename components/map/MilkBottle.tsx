@@ -1,19 +1,38 @@
-// Milk bottle pin. With a count it stands for several farms close together.
+// A farm's pin: a dot from far away, a milk bottle closer in. The chosen
+// farm is always a large, dark bottle.
 
 import { View } from "react-native";
 import Svg, { Path, Rect } from "react-native-svg";
-import { Txt } from "@/components/ui/kit";
 import { C } from "@/components/ui/theme";
+import type { PinSize } from "@/services/mapRegion";
+
+const HEIGHT = { small: 27, full: 38, selected: 48 };
 
 const GLASS =
   "M11 7.5h10v6.2c0 2.4 5 4.6 5 10.3v17a4 4 0 0 1-4 4H10a4 4 0 0 1-4-4V24c0-5.7 5-7.9 5-10.3z";
 const MILK = "M8.4 25.5h15.2V40.6a2 2 0 0 1-2 2H10.4a2 2 0 0 1-2-2z";
 
-export function MilkBottle({ selected, count }: { selected: boolean; count: number }) {
-  const many = count > 1;
-  const height = selected ? 46 : many ? 42 : 36;
+export function MilkBottle({ selected, size }: { selected: boolean; size: PinSize }) {
+  if (size === "dot" && !selected) {
+    return (
+      <View style={{ width: 22, height: 22, alignItems: "center", justifyContent: "center" }}>
+        <View
+          style={{
+            width: 12,
+            height: 12,
+            borderRadius: 6,
+            borderWidth: 2,
+            borderColor: C.white,
+            backgroundColor: C.deep,
+          }}
+        />
+      </View>
+    );
+  }
+  const height = selected ? HEIGHT.selected : size === "full" ? HEIGHT.full : HEIGHT.small;
+  const box = height + 6;
   return (
-    <View style={{ width: 52, height: 52, alignItems: "center", justifyContent: "center" }}>
+    <View style={{ width: box, height: box, alignItems: "center", justifyContent: "center" }}>
       <Svg width={(height * 32) / 48} height={height} viewBox="0 0 32 48">
         <Path
           d={GLASS}
@@ -34,28 +53,6 @@ export function MilkBottle({ selected, count }: { selected: boolean; count: numb
           strokeWidth={2.2}
         />
       </Svg>
-      {many ? (
-        <View
-          style={{
-            position: "absolute",
-            right: 0,
-            top: 0,
-            minWidth: 24,
-            height: 24,
-            paddingHorizontal: 5,
-            borderRadius: 12,
-            borderWidth: 2,
-            borderColor: C.white,
-            backgroundColor: C.deep,
-            alignItems: "center",
-            justifyContent: "center",
-          }}
-        >
-          <Txt size={12} weight={700} color={C.white} leading={1.3} allowFontScaling={false}>
-            {count}
-          </Txt>
-        </View>
-      ) : null}
     </View>
   );
 }
