@@ -191,14 +191,35 @@ export interface NutrientTile {
 
 // UK front-of-pack traffic light cut-offs per 100 g and per 100 ml.
 // Department of Health and FSA, "Guide to creating a front of pack
-// nutrition label", 2016.
-const LIMITS = {
+// nutrition label", tables 2 and 3.
+export const LIMITS = {
   food: { Fat: [3, 17.5], Saturates: [1.5, 5], Sugars: [5, 22.5], Salt: [0.3, 1.5] },
   drink: { Fat: [1.5, 8.75], Saturates: [0.75, 2.5], Sugars: [2.5, 11.25], Salt: [0.3, 0.75] },
 } as const;
 
+// Dry or concentrated products that Open Food Facts can also tag as
+// beverages: tea, instant coffee, chocolate and milk powders, squash.
+// Bottled iced tea has its own tag and isn't under en:teas.
+const NOT_READY_TO_DRINK = new Set([
+  "en:beverage-preparations",
+  "en:instant-beverages",
+  "en:dehydrated-beverages",
+  "en:dried-products-to-be-rehydrated",
+  "en:cocoa-and-chocolate-powders",
+  "en:milk-powders",
+  "en:whole-milk-powder",
+  "en:teas",
+]);
+
+// Ready to drink. Powders and concentrates list figures for the dry or
+// undiluted product, so the per 100 ml drink limits don't apply to them.
+// Plain milk is filed under dairies, not beverages.
 export function isDrink(product: OFFProduct): boolean {
-  return (product.categories_tags ?? []).includes("en:beverages");
+  const tags = product.categories_tags ?? [];
+  return (
+    (tags.includes("en:beverages") || tags.includes("en:milks")) &&
+    !tags.some((t) => NOT_READY_TO_DRINK.has(t))
+  );
 }
 
 export function nutritionTiles(product: OFFProduct): NutrientTile[] {
