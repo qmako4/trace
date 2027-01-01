@@ -83,7 +83,7 @@ export default function ScanIngredients() {
           autoCorrect={false}
           spellCheck={false}
           autoCapitalize="none"
-          placeholder="Tap here to scan"
+          placeholder={Platform.OS === "ios" ? "Tap here to scan" : "Wheat flour, butter, sugar…"}
           placeholderTextColor={C.muted}
           accessibilityLabel="Ingredients list"
           style={{
