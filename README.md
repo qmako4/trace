@@ -191,7 +191,11 @@ The Trace score is a 0–100 number, weighted as follows:
 | 15% | Ingredient quality | Proxied via NOVA + additive density |
 | 15% | Additive count + EFSA risk | OFF `additives_tags` cross-referenced with our EFSA high-risk list |
 | 10% | Provenance | UK origin / verified producer / unknown |
-| 10% | Nutrient density | Sugar / salt / sat-fat / fibre / protein per 100 g, vs FSA Eatwell |
+| 10% | Nutrient density | Sugar / salt / sat-fat / fibre / protein per 100 g, or per 100 ml for ready-to-drink products, vs the UK front-of-pack label limits |
+
+- NOVA 4 products are capped at 39, so they always show as "Low".
+- If OFF has no additive information, both 15% parts are left out and the other weights are scaled up to 100%.
+- Products with no NOVA group get no score.
 
 Verdict labels:
 - `real_food` — NOVA 1 or 2
@@ -199,9 +203,10 @@ Verdict labels:
 - `ultra_processed` — NOVA 4
 
 Score bands (colour-coded throughout the UI):
-- 80–100 → green (`#34c759`)
-- 60–79 → orange (`#ff9500`)
-- 0–59 → red (`#ff3b30`)
+- 80–100 → Great
+- 60–79 → Good
+- 40–59 → OK
+- 0–39 → Low
 
 See `services/scoring.ts` for the source.
 
