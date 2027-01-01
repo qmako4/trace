@@ -2,8 +2,8 @@
 // imports, tested in scripts/ingredients.test.ts.
 //
 // Everything shown comes from the pack text or from Open Food Facts tags.
-// The only added wording is a plain description of what an additive
-// category (emulsifier, preservative…) does.
+// The only added wording is a plain line on what an ingredient or a kind of
+// additive (emulsifier, preservative…) is.
 
 import type { OFFProduct } from "@/types";
 
@@ -14,9 +14,52 @@ export type Flag = (typeof FLAG_OPTIONS)[number];
 
 export interface Ingredient {
   name: string;
+  raw: string; // the whole entry as printed, with its brackets
   additive: boolean;
+  about: string | null; // one plain line on what it is
   detail: string;
 }
+
+// What common ingredients are, in our own words. First match wins, tested
+// against the name without its brackets.
+const ABOUT: Array<[RegExp, string]> = [
+  [/\b(?:glucose|fructose|corn|invert|golden|maple|agave|rice)[\w\s-]*syrup\b/i, "A sugar syrup. It counts as added sugar."],
+  [/\bsugar\b(?!\s?snap)/i, "Added to make food sweet."],
+  [/\bdextrose\b/i, "Another name for glucose, a simple sugar."],
+  [/\bhoney\b/i, "Made by bees. It counts as added sugar."],
+  [/\bmaltodextrin\b/i, "A starch broken down into a fine powder, used to thicken or bulk out food."],
+  [/\bmodified[\w\s]*starch\b/i, "Starch changed so it thickens food better."],
+  [/\bstarch\b/i, "The thickening part of foods like maize, wheat or potato."],
+  [/\bhydrogenated\b/i, "An oil processed to make it solid."],
+  [/\bpalm\b/i, "Oil or fat from the fruit of the palm tree."],
+  [/\bcocoa butter\b/i, "The natural fat in cocoa beans."],
+  [/\b(?:cocoa mass|cocoa liquor|chocolate liquor)\b/i, "Ground cocoa beans with nothing added."],
+  [/\bcocoa\b/i, "Ground cocoa beans with some of the fat pressed out."],
+  [/\bolive oil\b/i, "Oil pressed from olives."],
+  [/\b(?:sunflower|rapeseed|vegetable|soya?|corn|coconut)\b[\w\s]*\boils?\b/i, "Oil pressed or extracted from plants."],
+  [/\bwhey\b/i, "The liquid left from making cheese, usually dried."],
+  [/\bprotein\b/i, "Protein separated out of a food such as milk, peas or soya."],
+  [/\blactose\b/i, "The natural sugar in milk."],
+  [/\bmilk powder\b|\bpowdered milk\b|\bdried\b.*\bmilk\b/i, "Milk with the water taken out."],
+  [/\bbuttermilk\b/i, "The liquid left from making butter, or milk soured with cultures."],
+  [/\b(?:coconut|almond|oat|soya?|rice) milk\b/i, "A plant drink, not dairy milk."],
+  [/\bmilk\b/i, "Dairy milk."],
+  [/\b(?:peanut|nut|shea) butter\b/i, "Ground nuts or nut fat, not dairy butter."],
+  [/\bbutter\b(?!\s?beans?)/i, "Churned cream."],
+  [/\bcheese\b|\bcheddar\b/i, "Made from milk, cultures and usually salt."],
+  [/\bwhole\s?(?:meal|wheat|grain)\b|\boats?\b/i, "A whole grain, with its bran and fibre left in."],
+  [/\bwheat\b.*\bflour\b|^flour\b/i, "Ground wheat. In the UK, white and brown flour has vitamins and minerals added by law."],
+  [/\bgluten\b/i, "The protein in wheat, added to make dough stretchy."],
+  [/\bmalt(?:ed)?\b/i, "Sprouted, dried grain, usually barley."],
+  [/\byeast extract\b/i, "Made from yeast and used for savoury taste."],
+  [/\byeast\b/i, "Makes dough rise."],
+  [/\bflavou?rings?\b|\bflavou?rs?\b|\baroma\b/i, "Added for taste or smell. Packs don’t have to say exactly what’s in it."],
+  [/\bsalt\b/i, "Added for taste and to help food keep."],
+  [/\bwater\b/i, "Plain water."],
+  [/\bvinegar\b/i, "Gives a sharp taste and helps food keep."],
+  [/\blive\b|\bcultures?\b|\bferments?\b/i, "Bacteria used to make yogurt or cheese."],
+  [/\bconcentrates?\b|\bconcentrated\b/i, "Food or juice with most of the water taken out."],
+];
 
 const CATEGORY_INFO: Array<[RegExp, string]> = [
   [/^emulsif(?:ier|ying)/i, "An emulsifier. It helps oil and water stay mixed."],
@@ -78,7 +121,6 @@ export function parseIngredients(text: string | null | undefined): Ingredient[] 
     const percent = /(\d+(?:[.,]\d+)?)\s*%/.exec(item.replace(/[([{].*[)\]}]/, ""));
 
     const parts: string[] = [];
-    if (category) parts.push(category[1]);
     if (eNumber) parts.push(`Listed with its E number, E${eNumber[1].toLowerCase()}.`);
     if (percent) parts.push(`Makes up ${percent[1].replace(",", ".")}% of the product.`);
     if (bracket && !/^\s*\d+(?:[.,]\d+)?\s*%\s*$/.test(bracket[1])) {
@@ -92,8 +134,10 @@ export function parseIngredients(text: string | null | undefined): Ingredient[] 
     const name = short || item;
     return {
       name: name.charAt(0).toUpperCase() + name.slice(1),
+      raw: item,
+      about: category?.[1] ?? ABOUT.find(([re]) => re.test(name))?.[1] ?? null,
       additive: !!category || !!eNumber,
-      detail: parts.join(" ") || "Listed on the pack. We don’t have more detail on this one yet.",
+      detail: parts.join(" "),
     };
   });
 }
@@ -213,10 +257,19 @@ const NOT_READY_TO_DRINK = new Set([
 
 // Ready to drink. Powders and concentrates list figures for the dry or
 // undiluted product, so the per 100 ml drink limits don't apply to them.
-// Plain milk is filed under dairies, not beverages.
+// Plain milk is filed under dairies, not beverages. Squash is often tagged as
+// a fizzy drink, so it's found by name.
+export function isSquash(product: OFFProduct): boolean {
+  return (
+    (product.categories_tags ?? []).includes("en:beverages") &&
+    /\b(?:squash|cordial)\b/i.test(product.product_name ?? "")
+  );
+}
+
 export function isDrink(product: OFFProduct): boolean {
   const tags = product.categories_tags ?? [];
   return (
+    !isSquash(product) &&
     (tags.includes("en:beverages") || tags.includes("en:milks")) &&
     !tags.some((t) => NOT_READY_TO_DRINK.has(t))
   );

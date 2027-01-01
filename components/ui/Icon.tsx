@@ -40,7 +40,13 @@ export type IconName =
   | "heart"
   | "heart-fill"
   | "flag"
-  | "chevron-left";
+  | "chevron-left"
+  | "sugar"
+  | "salt"
+  | "factory"
+  | "food"
+  | "additive"
+  | "fibre";
 
 interface IconProps {
   name: IconName;
@@ -75,6 +81,48 @@ type CommonProps = {
 
 function render(name: IconName, p: CommonProps, color: string) {
   switch (name) {
+    case "sugar":
+      return (
+        <>
+          <Path d="M12 4l7 4v8l-7 4-7-4V8z" {...p} />
+          <Path d="M5 8l7 4 7-4M12 12v8" {...p} />
+        </>
+      );
+    case "salt":
+      return (
+        <>
+          <Path d="M9 8h6l2 12H7z" {...p} />
+          <Path d="M9 8V6a3 3 0 0 1 6 0v2" {...p} />
+        </>
+      );
+    case "factory":
+      return (
+        <>
+          <Path d="M4 20V10l5 3.5V10l5 3.5V6h5v14z" {...p} />
+          <Path d="M8 17h.01M12 17h.01M16 17h.01" {...p} />
+        </>
+      );
+    case "food":
+      return (
+        <>
+          <Path d="M7 4v6a2 2 0 0 0 4 0V4M9 12v8M9 4v5" {...p} />
+          <Path d="M16 20v-6h-2V8c0-2 1-4 2-4z" {...p} />
+        </>
+      );
+    case "additive":
+      return (
+        <>
+          <Path d="M10 4v5.5l-5 8A1.7 1.7 0 0 0 6.5 20h11a1.7 1.7 0 0 0 1.5-2.5l-5-8V4" {...p} />
+          <Path d="M8.5 4h7M7.8 14h8.4" {...p} />
+        </>
+      );
+    case "fibre":
+      return (
+        <>
+          <Path d="M12 20V9" {...p} />
+          <Path d="M12 9c-2-1-2-4 0-6 2 2 2 5 0 6zM12 14c-3 0-5-1.5-5-4.5 3 0 5 1.5 5 4.5zM12 14c3 0 5-1.5 5-4.5-3 0-5 1.5-5 4.5z" {...p} />
+        </>
+      );
     case "location":
       return (
         <>

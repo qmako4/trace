@@ -3,7 +3,7 @@
 // of it live. Sources: docs/SCORING.md.
 
 import type { FoodType, OFFProduct } from "@/types";
-import { isDrink } from "./ingredients";
+import { isDrink, isSquash } from "./ingredients";
 
 // Sugar that was added, or that counts the same way (honey, syrup, juice
 // concentrate). Open Food Facts texts can be in the pack's own language.
@@ -52,6 +52,9 @@ export function foodType(product: OFFProduct): FoodType {
   if (has("milks") && !has("milk-powders")) {
     return added || sweetened ? type("Sweetened milk drink", UNCLEAR, { studied: false }) : type("Milk", SOME_BENEFIT);
   }
+  if (isSquash(product)) {
+    return added ? type("Sugary drink", HARM) : sweetened ? type("Diet drink", SOME_HARM) : type("Drink", UNCLEAR, { studied: false });
+  }
   if (isDrink(product)) {
     if (has("waters") && !added && !sweetened) return type("Water", BENEFIT, { studied: false });
     if (has("artificially-sweetened-beverages", "diet-beverages") || (sweetened && !added)) {
@@ -71,7 +74,9 @@ export function foodType(product: OFFProduct): FoodType {
   if (has("meals", "pizzas", "sandwiches", "soups", "sauces", "condiments", "dips")) {
     return type("Ready meal or sauce", UNCLEAR);
   }
-  if (has("yogurts")) return type("Yogurt", BENEFIT);
+  if (has("yogurts")) {
+    return added || sweetened ? type("Sweetened yogurt", UNCLEAR, { studied: false }) : type("Yogurt", BENEFIT);
+  }
   if (has("cheeses")) return type("Cheese", SOME_BENEFIT);
   if (has("dried-fruits")) return type("Fruit", BENEFIT);
   if (has("nut-butters", "peanut-butters")) return type("Nuts", BENEFIT);
@@ -95,6 +100,8 @@ export function foodType(product: OFFProduct): FoodType {
   if (has("chickens", "poultries", "turkeys")) return type("Chicken or turkey", SOME_BENEFIT);
   if (has("eggs", "chicken-eggs")) return type("Eggs", UNCLEAR);
   if (has("beef", "pork", "lamb-meat", "red-meats")) return type("Red meat", SOME_HARM);
+  // Green peas and beans are tagged as pulses too, but are eaten as vegetables.
+  if (has("green-peas", "garden-peas", "green-beans") && has("vegetables")) return type("Fruit and vegetables", BENEFIT);
   if (has("legumes", "pulses", "tofu", "legumes-and-their-products")) return type("Beans and pulses", SOME_BENEFIT);
   if (
     has("wholemeal-breads", "whole-wheat-breads", "mueslis", "rolled-oats", "oat-flakes", "brown-rices", "porridge") ||

@@ -14,7 +14,9 @@ Code: `services/scoring.ts` and `services/foodTypes.ts`. Tests: `scripts/scoring
 - Packs don't split added sugar from natural sugar. If any is added, all of it counts. Sugar in juice counts too. Sugar in plain milk, yogurt and whole fruit doesn't.
 - No processing group: a partial score from the other two parts, up to 59. Plain milk is recognised by its wording and treated as NOVA 1.
 - Sugar or salt needed but not listed: no score. Alcohol, supplements and baby food are never scored.
-- Saturated fat has no points of its own, because the studies judge whole foods. Additives are shown, not scored.
+- Saturated fat has no points of its own, because the studies judge whole foods. Additives are shown and rated separately ([ADDITIVES.md](ADDITIVES.md)), not scored.
+- Yogurt and milk drinks with added sugar or sweetener get 40 for type: the yogurt and milk results are for the plain kind.
+- Squash is scored on the undiluted figures, because packs rarely list both.
 
 ## Evidence for the food types (risk of death, highest against lowest intake)
 | Food | Result | Points |
