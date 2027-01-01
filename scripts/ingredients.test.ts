@@ -24,7 +24,8 @@ test("describes only what the pack says", () => {
   assert.match(emul.detail, /Soya Lecithin/);
   assert.equal(salt.name, "Salt");
   assert.equal(salt.additive, false);
-  assert.match(salt.detail, /don’t have more detail/);
+  assert.equal(salt.detail, "");
+  assert.match(salt.about ?? "", /taste/);
   assert.deepEqual(parseIngredients(null), []);
 });
 

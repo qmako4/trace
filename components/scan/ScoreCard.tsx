@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { Linking, View } from "react-native";
 import { Icon } from "@/components/ui/Icon";
-import { cardStyle, Heading, PillButton, Press, Sheet, Txt } from "@/components/ui/kit";
-import { C, SCORE_LEVELS, scoreLevel } from "@/components/ui/theme";
+import { Heading, PillButton, Press, Sheet, Txt } from "@/components/ui/kit";
+import { Ring } from "@/components/ui/Ring";
+import { C, scoreLevel } from "@/components/ui/theme";
 import { DAY_LIMIT, LOW_CAP, PARTIAL_CAP, WEIGHTS } from "@/services/scoring";
 import type { PartialScore, SugarSalt, TraceScore } from "@/types";
 
@@ -11,6 +12,8 @@ import type { PartialScore, SugarSalt, TraceScore } from "@/types";
 export type ScoreGap = "not_scored" | "processing" | "figures";
 
 interface ScoreCardProps {
+  name: string;
+  brand: string | null;
   score: TraceScore | null;
   partial: PartialScore | null;
   gap: ScoreGap | null;
@@ -24,95 +27,58 @@ const NO_SCORE: Record<ScoreGap, string> = {
   figures: "The sugar or salt isn’t listed, so we can’t score this fairly.",
 };
 
-export function ScoreCard({ score, partial, gap, fromPack, onAddIngredients }: ScoreCardProps) {
+export function ScoreCard({ name, brand, score, partial, gap, fromPack, onAddIngredients }: ScoreCardProps) {
   const [open, setOpen] = useState(false);
   const value = score?.score ?? partial?.score ?? null;
   const level = value === null ? null : scoreLevel(value);
 
   return (
-    <View style={[cardStyle, { marginTop: 14, paddingHorizontal: 18, paddingTop: 18, paddingBottom: 6 }]}>
-      {level ? (
-        <>
+    <View style={{ backgroundColor: C.white, borderRadius: 24, paddingHorizontal: 18, paddingTop: 20, paddingBottom: 6 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 18 }}>
+        {level && value !== null ? (
+          <View
+            accessible
+            accessibilityLabel={`${score ? "Score" : "Partial score"} ${value} out of 100, ${level.word}`}
+          >
+            <Ring size={112} stroke={11} value={value} color={level.color} trackColor={C.line}>
+              <Txt size={38} weight={700} leading={1.1} tracking={-0.04} maxFontSizeMultiplier={1.1}>
+                {value}
+              </Txt>
+              <Txt size={13} leading={1.2} color={C.muted} maxFontSizeMultiplier={1.1}>
+                out of 100
+              </Txt>
+            </Ring>
+          </View>
+        ) : null}
+        <View style={{ flex: 1, alignItems: "flex-start" }}>
+          <Txt size={14} color={C.muted}>
+            {brand || "No brand listed"}
+          </Txt>
+          <Txt size={22} weight={700} leading={1.2} tracking={-0.03} accessibilityRole="header">
+            {name}
+          </Txt>
           <View
             style={{
-              flexDirection: "row",
-              flexWrap: "wrap",
-              alignItems: "flex-end",
-              justifyContent: "space-between",
-              gap: 8,
+              marginTop: 8,
+              minHeight: 30,
+              paddingHorizontal: 14,
+              paddingVertical: 3,
+              borderRadius: 999,
+              backgroundColor: level?.color ?? C.fill,
+              justifyContent: "center",
             }}
           >
-            <View accessible>
-              <Txt size={14} color={C.muted}>
-                {score ? "Ingredient score" : "Partial score"}
-              </Txt>
-              <View style={{ flexDirection: "row", alignItems: "baseline", gap: 4 }}>
-                <Txt
-                  size={46}
-                  weight={600}
-                  leading={1.15}
-                  tracking={-0.05}
-                  maxFontSizeMultiplier={1.4}
-                >
-                  {value}
-                </Txt>
-                <Txt color={C.muted}>/ 100</Txt>
-              </View>
-            </View>
-            <View
-              style={{
-                minHeight: 38,
-                paddingHorizontal: 16,
-                borderRadius: 999,
-                backgroundColor: level.color,
-                justifyContent: "center",
-                marginBottom: 6,
-              }}
-            >
-              <Txt weight={700} color={level.on}>
-                {level.word}
-              </Txt>
-            </View>
+            <Txt size={14} weight={700} color={level?.on ?? C.text}>
+              {level ? (score ? level.word : `${level.word}, partial score`) : "No score yet"}
+            </Txt>
           </View>
-          <View
-            style={{ flexDirection: "row", gap: 5, marginTop: 14 }}
-            accessibilityElementsHidden
-            importantForAccessibility="no-hide-descendants"
-          >
-            {SCORE_LEVELS.map((l) => {
-              const on = l.word === level.word;
-              return (
-                <View key={l.word} style={{ flex: 1, gap: 6 }}>
-                  <View
-                    style={{ height: 10, borderRadius: 6, backgroundColor: on ? l.color : C.line }}
-                  />
-                  <Txt
-                    size={13}
-                    weight={on ? 700 : 500}
-                    color={on ? C.text : C.muted}
-                    maxFontSizeMultiplier={1.4}
-                    style={{ textAlign: "center" }}
-                  >
-                    {l.word}
-                  </Txt>
-                </View>
-              );
-            })}
-          </View>
-        </>
-      ) : (
-        <View style={{ gap: 4 }}>
-          <Txt size={14} color={C.muted}>
-            Ingredient score
-          </Txt>
-          <Txt size={22} weight={600} tracking={-0.03}>
-            No score yet
-          </Txt>
-          <Txt size={15} color={C.muted}>
-            {NO_SCORE[gap ?? "figures"]}
-          </Txt>
         </View>
-      )}
+      </View>
+      {!level ? (
+        <Txt size={15} color={C.muted} style={{ marginTop: 12 }}>
+          {NO_SCORE[gap ?? "figures"]}
+        </Txt>
+      ) : null}
       {!score && partial ? (
         <Txt size={15} color={C.muted} style={{ marginTop: 14 }}>
           {fromPack
@@ -261,6 +227,9 @@ export function HowSheet({ visible, score, partial, fromPack, onClose }: HowShee
         If we don’t know how processed a product is, it gets a partial score of up to {PARTIAL_CAP}.
         If you add the ingredients from the pack, we estimate it from the rules Open Food Facts
         publishes.
+      </Txt>
+      <Txt size={15} color={C.muted} leading={1.5} style={{ marginTop: 10 }}>
+        Additives are listed with what safety bodies say about them, but they don’t change the score.
       </Txt>
       <Txt size={15} color={C.muted} leading={1.5} style={{ marginTop: 10 }}>
         These studies show links, not proof, and how much each part counts is our own judgement. The

@@ -5,12 +5,13 @@ import { ActivityIndicator, ScrollView, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { AmountSheet } from "@/components/food/AmountSheet";
+import { IngredientCards } from "@/components/scan/IngredientCards";
 import { OffAttribution } from "@/components/scan/OffAttribution";
+import { ReasonCards } from "@/components/scan/ReasonCards";
 import { ScoreCard, type ScoreGap } from "@/components/scan/ScoreCard";
 import { Icon } from "@/components/ui/Icon";
 import {
   cardStyle,
-  ExpandRow,
   Heading,
   Note,
   PillButton,
@@ -26,11 +27,11 @@ import {
   checkFlags,
   isDrink,
   nutritionTiles,
-  parseIngredients,
   type FlagHit,
   type NutrientLevel,
 } from "@/services/ingredients";
 import { isScored } from "@/services/foodTypes";
+import { reasonsFor } from "@/services/reasons";
 import { ProductNotFoundError } from "@/services/openFoodFacts";
 import { useDeviceData } from "@/store/deviceData";
 
@@ -112,11 +113,9 @@ function Result({
   const flags = useDeviceData((s) => s.flags);
   const { isSaved, toggle } = useSavedProducts();
   const [adding, setAdding] = useState<FoodItem | null>(null);
-  const [open, setOpen] = useState<Record<number, boolean>>({});
 
   const name = product.product_name || "Unnamed product";
   const saved = isSaved(barcode);
-  const ingredients = parseIngredients(product.ingredients_text);
   const unit = isDrink(product) ? "ml" : "g";
   const gap: ScoreGap | null = score
     ? null
@@ -129,19 +128,16 @@ function Result({
     router.push({ pathname: "/add-ingredients", params: { barcode, name } });
 
   return (
-    <View style={{ flex: 1, backgroundColor: C.white }}>
+    <View style={{ flex: 1, backgroundColor: C.fill }}>
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}
       >
         <View
           style={{
-            backgroundColor: C.fill,
-            borderBottomLeftRadius: 34,
-            borderBottomRightRadius: 34,
             paddingTop: insets.top + 8,
-            paddingHorizontal: GUTTER,
-            paddingBottom: 20,
+            paddingHorizontal: 16,
+            paddingBottom: 16,
           }}
         >
           <View style={{ flexDirection: "row", justifyContent: "space-between", zIndex: 1 }}>
@@ -167,42 +163,31 @@ function Result({
             <ProductImage
               uri={item.product_image_url}
               label={`${name} pack`}
-              width={196}
-              height={196}
+              width={168}
+              height={168}
             />
           </View>
         </View>
 
-        <View style={{ paddingHorizontal: GUTTER, paddingTop: 18 }}>
-          <Txt size={14} color={C.muted}>
-            {product.brands || "No brand listed"}
-          </Txt>
-          <Txt
-            size={28}
-            weight={600}
-            leading={1.15}
-            tracking={-0.03}
-            accessibilityRole="header"
-            style={{ marginTop: 2 }}
-          >
-            {name}
-          </Txt>
-
-          <Flags product={product} flags={flags} />
+        <View style={{ paddingHorizontal: 16 }}>
           <ScoreCard
+            name={name}
+            brand={product.brands}
             score={score}
             partial={partial}
             gap={gap}
             fromPack={!!product.from_pack}
             onAddIngredients={addIngredients}
           />
+          <Flags product={product} flags={flags} />
+          <ReasonCards reasons={reasonsFor(product)} />
 
           <View
             style={{
               marginTop: 12,
               minHeight: 56,
               borderRadius: 999,
-              backgroundColor: C.fill,
+              backgroundColor: C.white,
               flexDirection: "row",
               alignItems: "center",
               justifyContent: "space-between",
@@ -235,42 +220,7 @@ function Result({
             />
           </View>
 
-          <View
-            style={{
-              flexDirection: "row",
-              flexWrap: "wrap",
-              alignItems: "baseline",
-              justifyContent: "space-between",
-              marginTop: 26,
-            }}
-          >
-            <Heading>Ingredients</Heading>
-            {ingredients.length > 0 ? (
-              <Txt size={14} color={C.muted}>
-                Tap to learn more
-              </Txt>
-            ) : null}
-          </View>
-          {ingredients.map((g, i) => (
-            <ExpandRow
-              key={i}
-              title={g.name}
-              tag={g.additive ? <AdditiveTag /> : undefined}
-              detail={g.detail}
-              open={!!open[i]}
-              onToggle={() => setOpen((o) => ({ ...o, [i]: !o[i] }))}
-            />
-          ))}
-          {ingredients.length === 0 ? (
-            <Txt size={15} color={C.muted} style={{ marginTop: 4 }}>
-              Open Food Facts has no ingredients list for this product.
-            </Txt>
-          ) : null}
-          {product.from_pack ? (
-            <Note style={{ marginTop: 10 }}>
-              You added this list from the pack. It’s kept on this phone only.
-            </Note>
-          ) : null}
+          <IngredientCards text={product.ingredients_text} fromPack={!!product.from_pack} />
 
           <View style={{ marginTop: 26 }}>
             <Heading>Nutrition</Heading>
@@ -320,24 +270,6 @@ function Result({
       </ScrollView>
       <AmountSheet item={adding} unit={unit} onClose={() => setAdding(null)} />
       <Toast />
-    </View>
-  );
-}
-
-function AdditiveTag() {
-  return (
-    <View
-      style={{
-        minHeight: 28,
-        paddingHorizontal: 12,
-        borderRadius: 999,
-        backgroundColor: "#e7edf6",
-        justifyContent: "center",
-      }}
-    >
-      <Txt size={13} weight={600} color="#27466f">
-        Additive
-      </Txt>
     </View>
   );
 }

@@ -29,7 +29,7 @@ const CAN = 3.3;
 type SugarSalt = TraceScore["breakdown"]["sugarSalt"];
 
 // Null when the pack figures we'd need aren't listed.
-function sugarAndSalt(product: OFFProduct, juice: boolean): SugarSalt | null {
+export function sugarAndSalt(product: OFFProduct, juice: boolean): SugarSalt | null {
   const n = product.nutriments;
   const text = product.ingredients_text ?? "";
   // Group 1 has nothing added, by definition.
