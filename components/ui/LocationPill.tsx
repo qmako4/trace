@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { Animated, Pressable, View } from "react-native";
 import { Icon } from "./Icon";
 import { AppText } from "./Text";
+import { elevation } from "./elevation";
 
 interface LocationPillProps {
   city: string;
@@ -27,8 +28,8 @@ export function LocationPill({ city, postcode, onPress }: LocationPillProps) {
   return (
     <Pressable
       onPress={onPress}
-      className="flex-row items-center bg-grey6 rounded-pill px-3 py-2 active:opacity-80"
-      style={{ gap: 8 }}
+      className="flex-row items-center bg-white rounded-pill px-3 py-2 active:opacity-80"
+      style={[{ gap: 8 }, elevation.soft]}
     >
       <View className="items-center justify-center" style={{ width: 8, height: 8 }}>
         <Animated.View

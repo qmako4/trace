@@ -12,7 +12,7 @@ Environment-first UK iOS app. Surfaces the air, water and food around you, and l
 - **Cloudflare R2** — all image storage (producer photos, product images, future user uploads).
 - **TanStack Query** — every external read goes through it.
 - **Zustand** — lightweight client state (location, prefs).
-- **react-native-maps** — map screen, Apple Maps on iOS / Google Maps on Android.
+- **react-native-maps** — raw milk map (Home, Dairy), Apple Maps on iOS / Google Maps on Android.
 - **expo-camera** — barcode scanning (the standalone `expo-barcode-scanner` package was deprecated in SDK 51).
 - **expo-location** — geolocation.
 
@@ -136,13 +136,13 @@ For barcode scanning on a real device you'll likely need a development build (`e
 app/                 expo-router file routes
   (onboarding)/      welcome + 3 explainer slides
   (auth)/            sign-in, sign-up
-  (tabs)/            trace, map, scan, saved, profile
+  (tabs)/            trace, calories, scan, saved, profile
   producer/[id].tsx  producer detail (stack)
   scan-result.tsx    scan result (modal)
 components/          UI primitives + composed bits
   ui/                Text, Button, Pill, Ring, GroupedList, Icon…
-  env/               environment cards (Air, Water, Food)
-  map/               MapHeader, MapPin, ZoomControls, NearbySheet
+  env/               environment cards (Air, Water)
+  map/               MilkBottle pin, FarmHours, DirectionsButtons
   scan/              HeroRing, BreakdownList
   history/           Recent scans, traced-to-source, recent places
 services/            external integrations
@@ -175,7 +175,7 @@ docs/                DATA_SOURCES.md
 See **[docs/DATA_SOURCES.md](docs/DATA_SOURCES.md)** for full citations. Short version:
 - **Products** — [Open Food Facts](https://openfoodfacts.org) (ODbL, attribution required)
 - **Processing classification** — [NOVA, Monteiro et al, Univ. São Paulo (2019)](https://world.openfoodfacts.org/nova)
-- **Additive risk** — [EFSA](https://efsa.europa.eu) opinions
+- **Type of food** — long-term health studies, listed in [docs/SCORING.md](docs/SCORING.md)
 - **Water quality** — [Drinking Water Inspectorate](https://dwi.gov.uk) (UK regulator)
 - **Air quality** — Google Air Quality API (aggregates DEFRA [UK-AIR](https://uk-air.defra.gov.uk))
 - **Postcodes** — [postcodes.io](https://postcodes.io) (free, open)
@@ -183,25 +183,15 @@ See **[docs/DATA_SOURCES.md](docs/DATA_SOURCES.md)** for full citations. Short v
 
 ## Scoring methodology
 
-The Trace score is a 0–100 number, weighted as follows:
+The Trace score is a 0–100 number: 40% type of food (from long-term health studies), 35% how processed it is (NOVA) and 25% added sugar and salt. The rules, studies and limits are in [docs/SCORING.md](docs/SCORING.md).
 
-| Weight | Component | Source |
-|---|---|---|
-| 50% | NOVA classification (1–4) | OFF auto-derives from ingredients; system by Monteiro et al |
-| 15% | Ingredient quality | Proxied via NOVA + additive density |
-| 15% | Additive count + EFSA risk | OFF `additives_tags` cross-referenced with our EFSA high-risk list |
-| 10% | Provenance | UK origin / verified producer / unknown |
-| 10% | Nutrient density | Sugar / salt / sat-fat / fibre / protein per 100 g, vs FSA Eatwell |
-
-Verdict labels:
-- `real_food` — NOVA 1 or 2
-- `processed` — NOVA 3
-- `ultra_processed` — NOVA 4
+People can add the ingredients from the pack when Open Food Facts has no processing group. We then estimate it from the ingredient rules on [OFF's NOVA page](https://world.openfoodfacts.org/nova) and label it as an estimate. See `services/packIngredients.ts`.
 
 Score bands (colour-coded throughout the UI):
-- 80–100 → green (`#34c759`)
-- 60–79 → orange (`#ff9500`)
-- 0–59 → red (`#ff3b30`)
+- 80–100 → Great
+- 60–79 → Good
+- 40–59 → OK
+- 0–39 → Low
 
 See `services/scoring.ts` for the source.
 

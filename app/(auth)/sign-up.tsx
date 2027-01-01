@@ -14,6 +14,13 @@ import { FormField } from "@/components/ui/FormField";
 export default function SignUp() {
   const router = useRouter();
   const setSession = useAuth((s) => s.setSession);
+
+  // Auth is a modal over whatever the guest was doing: close it and
+  // return them there once signed in.
+  function finish() {
+    if (router.canGoBack()) router.back();
+    else router.replace("/(tabs)/trace");
+  }
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -26,7 +33,7 @@ export default function SignUp() {
     if (isDemoMode) {
       setSession(makeDemoSession());
       setLoading(false);
-      router.replace("/(tabs)/trace");
+      finish();
       return;
     }
     const { data, error } = await supabase.auth.signUp({ email, password });
@@ -36,7 +43,7 @@ export default function SignUp() {
       return;
     }
     if (data.session) {
-      router.replace("/(tabs)/trace");
+      finish();
     } else {
       setCheckEmail(true);
     }
@@ -44,19 +51,14 @@ export default function SignUp() {
 
   return (
     <SafeAreaView edges={["top", "bottom"]} className="flex-1 bg-white">
-      <View className="px-5 pt-2">
+      <View className="px-5 pt-2 flex-row justify-end">
         <Pressable
-          onPress={() => router.back()}
+          onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)/trace"))}
           hitSlop={10}
+          accessibilityLabel="Not now"
           className="w-9 h-9 rounded-full bg-grey6 items-center justify-center"
         >
-          <Icon
-            name="chevron-right"
-            size={16}
-            color="#000"
-            strokeWidth={2.4}
-            style={{ transform: [{ rotate: "180deg" }] }}
-          />
+          <Icon name="close" size={14} color="#000" strokeWidth={2.4} />
         </Pressable>
       </View>
 

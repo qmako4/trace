@@ -3,6 +3,7 @@
 
 import { ScrollView, View } from "react-native";
 import { AppText } from "@/components/ui/Text";
+import { elevation } from "@/components/ui/elevation";
 
 interface PlaceChip {
   name: string;
@@ -23,10 +24,10 @@ export function RecentlyChecked({ items }: RecentlyCheckedProps) {
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
-      contentContainerStyle={{ paddingHorizontal: 16, gap: 10 }}
+      contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 8, gap: 12 }}
     >
       {items.map((item) => (
-        <View key={item.postcode} className="bg-grey6 rounded-card p-4" style={{ width: 172 }}>
+        <View key={item.postcode} className="bg-white rounded-card p-4" style={[{ width: 172 }, elevation.card]}>
           <AppText className="text-sub font-sans-semibold text-text-1">{item.name}</AppText>
           <AppText
             className="font-mono text-text-3"

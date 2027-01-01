@@ -46,7 +46,7 @@ export function RecentScans({ scans }: RecentScansProps) {
           className="flex-row items-center px-4 py-3 active:bg-grey5"
           style={{ gap: 12 }}
         >
-          <View className="bg-white rounded-cell overflow-hidden items-center justify-center" style={{ width: 40, height: 40 }}>
+          <View className="bg-[#f2f3f7] rounded-cell overflow-hidden items-center justify-center" style={{ width: 40, height: 40 }}>
             {s.product_image_url ? (
               <Image source={{ uri: s.product_image_url }} style={{ width: 40, height: 40 }} resizeMode="cover" />
             ) : (

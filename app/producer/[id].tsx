@@ -1,8 +1,10 @@
-import { ScrollView, View } from "react-native";
+import { Linking, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter, Stack } from "expo-router";
 import { useProducer, useToggleSaveProducer, useSavedProducersList } from "@/hooks/useProducers";
 import { AppText } from "@/components/ui/Text";
+import { useRequireAccount } from "@/hooks/useRequireAccount";
+import { RoundButton } from "@/components/ui/kit";
 import { Pill } from "@/components/ui/Pill";
 import { Button } from "@/components/ui/Button";
 import { ProducerHero } from "@/components/producer/ProducerHero";
@@ -17,19 +19,27 @@ export default function ProducerDetail() {
   const producer = useProducer(id);
   const saved = useSavedProducersList();
   const toggle = useToggleSaveProducer();
+  const requireAccount = useRequireAccount();
 
   const isSaved = saved.data?.some((p) => p.id === id) ?? false;
 
+  const back = () => (router.canGoBack() ? router.back() : router.replace("/(tabs)/trace"));
+
   if (!producer.data) {
     return (
-      <SafeAreaView className="flex-1 bg-white items-center justify-center">
-        <AppText className="text-sub text-text-2">
-          {producer.isLoading
-            ? "Loading…"
-            : producer.isError
-              ? "Couldn't load producer."
-              : "Not found."}
-        </AppText>
+      <SafeAreaView className="flex-1 bg-white px-6">
+        <View style={{ paddingTop: 8 }}>
+          <RoundButton icon="chevron-left" label="Back" onPress={back} />
+        </View>
+        <View className="flex-1 items-center justify-center">
+          <AppText className="text-sub text-text-2">
+            {producer.isLoading
+              ? "Loading…"
+              : producer.isError
+                ? "Couldn't load producer."
+                : "Not found."}
+          </AppText>
+        </View>
       </SafeAreaView>
     );
   }
@@ -45,8 +55,8 @@ export default function ProducerDetail() {
         <ProducerHero
           photoUrl={p.photo_urls?.[0] ?? null}
           isSaved={isSaved}
-          onBack={() => router.back()}
-          onToggleSave={() => toggle.mutate(p.id)}
+          onBack={back}
+          onToggleSave={() => requireAccount("to save producers", () => toggle.mutate(p.id))}
         />
 
         <View className="px-5 pt-5">
@@ -94,9 +104,7 @@ export default function ProducerDetail() {
 
           <SectionLabel text="TRACE THIS FARM" />
           <View className="flex-row" style={{ gap: 8 }}>
-            <StatCell icon="leaf" label="Real food" value={p.verified ? "100" : "—"} />
             <StatCell icon="check" label="FSA registered" value={p.fsa_id ? "Yes" : "No"} />
-            <StatCell icon="map" label="Distance" value="—" />
           </View>
         </View>
       </ScrollView>
@@ -110,7 +118,10 @@ export default function ProducerDetail() {
           borderTopWidth: 0.5,
         }}
       >
-        <Button label="Take me there" />
+        <Button
+          label="Take me there"
+          onPress={() => void Linking.openURL(`https://maps.apple.com/?daddr=${p.lat},${p.lng}`)}
+        />
       </View>
     </View>
   );

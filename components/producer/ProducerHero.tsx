@@ -21,7 +21,7 @@ export function ProducerHero({ photoUrl, isSaved, onBack, onToggleSave }: Produc
           style={{
             fontSize: 11,
             letterSpacing: 1,
-            color: "rgba(255,255,255,0.55)",
+            color: "rgba(255,255,255,0.8)",
             position: "absolute",
             top: "50%",
             left: 0,
@@ -29,13 +29,17 @@ export function ProducerHero({ photoUrl, isSaved, onBack, onToggleSave }: Produc
             textAlign: "center",
           }}
         >
-          FARM · PHOTO 4:5
+          No photo yet
         </AppText>
       )}
       <SafeAreaView edges={["top"]} style={{ pointerEvents: "box-none" }}>
         <View className="flex-row justify-between px-5 pt-2">
-          <CircleBtn icon="chevron-right" onPress={onBack} rotated />
-          <CircleBtn icon={isSaved ? "bookmark-fill" : "bookmark"} onPress={onToggleSave} />
+          <CircleBtn icon="chevron-right" label="Back" onPress={onBack} rotated />
+          <CircleBtn
+            icon={isSaved ? "bookmark-fill" : "bookmark"}
+            label={isSaved ? "Remove from saved" : "Save"}
+            onPress={onToggleSave}
+          />
         </View>
       </SafeAreaView>
     </View>
@@ -44,20 +48,24 @@ export function ProducerHero({ photoUrl, isSaved, onBack, onToggleSave }: Produc
 
 function CircleBtn({
   icon,
+  label,
   onPress,
   rotated,
 }: {
   icon: IconName;
+  label: string;
   onPress?: () => void;
   rotated?: boolean;
 }) {
   return (
     <Pressable
       onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
       className="rounded-full items-center justify-center"
       style={{
-        width: 36,
-        height: 36,
+        width: 44,
+        height: 44,
         backgroundColor: "rgba(255,255,255,0.94)",
         shadowColor: "#000",
         shadowOpacity: 0.1,

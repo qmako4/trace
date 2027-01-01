@@ -9,13 +9,15 @@ import { StatusBar } from "expo-status-bar";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   useFonts,
-  Inter_400Regular,
-  Inter_500Medium,
-  Inter_600SemiBold,
-  Inter_700Bold,
-} from "@expo-google-fonts/inter";
+  Manrope_400Regular,
+  Manrope_500Medium,
+  Manrope_600SemiBold,
+  Manrope_700Bold,
+  Manrope_800ExtraBold,
+} from "@expo-google-fonts/manrope";
 import { SourceSerif4_500Medium_Italic } from "@expo-google-fonts/source-serif-4";
 import { useSessionListener } from "@/hooks/useSession";
+import { AccountPromptSheet } from "@/components/ui/AccountPromptSheet";
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
@@ -30,10 +32,11 @@ const queryClient = new QueryClient({
 
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({
-    Inter_400Regular,
-    Inter_500Medium,
-    Inter_600SemiBold,
-    Inter_700Bold,
+    Manrope_400Regular,
+    Manrope_500Medium,
+    Manrope_600SemiBold,
+    Manrope_700Bold,
+    Manrope_800ExtraBold,
     SourceSerif4_500Medium_Italic,
   });
 
@@ -55,19 +58,25 @@ export default function RootLayout() {
           <Stack screenOptions={{ headerShown: false }}>
             <Stack.Screen name="index" />
             <Stack.Screen name="(onboarding)" />
-            <Stack.Screen name="(auth)" />
+            <Stack.Screen name="(auth)" options={{ presentation: "modal" }} />
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="producer/[id]" options={{ animation: "slide_from_right" }} />
-            <Stack.Screen name="scan-result" options={{ presentation: "modal" }} />
-            <Stack.Screen name="photo-scan" options={{ presentation: "modal" }} />
+            {/* Pushed, not modal: iOS cannot open the account sheet on top of a modal screen. */}
+            <Stack.Screen name="scan-result" />
+            <Stack.Screen name="scans" />
+            <Stack.Screen name="add-ingredients" />
+            <Stack.Screen name="scan-ingredients" />
+            {/* Not modal either: switching it to Product can open a scan result. */}
+            <Stack.Screen name="photo-scan" options={{ animation: "slide_from_bottom" }} />
             <Stack.Screen name="air-quality" options={{ presentation: "modal" }} />
             <Stack.Screen name="water-quality" options={{ presentation: "modal" }} />
             <Stack.Screen name="uv-detail" options={{ presentation: "modal" }} />
             <Stack.Screen name="location-picker" options={{ presentation: "modal" }} />
-            <Stack.Screen name="targets" options={{ presentation: "modal" }} />
-            <Stack.Screen name="photo-result" options={{ presentation: "modal" }} />
+            <Stack.Screen name="targets" />
+            <Stack.Screen name="photo-result" />
             <Stack.Screen name="beach-quality" options={{ presentation: "modal" }} />
           </Stack>
+          <AccountPromptSheet />
         </QueryClientProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>

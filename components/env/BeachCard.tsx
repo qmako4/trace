@@ -2,9 +2,10 @@
 // nearest classified beach with its grade — tap through for the full
 // list and per-beach detail.
 
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
 import { Icon } from "@/components/ui/Icon";
 import { AppText } from "@/components/ui/Text";
+import { Card } from "@/components/ui/Card";
 import { useNearestBeaches } from "@/hooks/useNearestBeaches";
 import type { BathingWaterClassification } from "@/types";
 
@@ -35,11 +36,7 @@ export function BeachCard({ onPress }: BeachCardProps) {
     v.band === "good" ? "text-food" : v.band === "warn" ? "text-producer" : "text-alert";
 
   return (
-    <Pressable
-      onPress={onPress}
-      className="mx-4 bg-grey6 rounded-card p-4 flex-row active:opacity-90"
-      style={{ gap: 14 }}
-    >
+    <Card onPress={onPress} className="p-4 flex-row" style={{ gap: 14 }}>
       <View className="flex-1 justify-between">
         <View className="flex-row items-center" style={{ gap: 8 }}>
           <Icon name="drop" size={22} color={v.colour} strokeWidth={1.8} />
@@ -88,6 +85,6 @@ export function BeachCard({ onPress }: BeachCardProps) {
           <Icon name="drop" size={28} color="#fff" strokeWidth={1.6} />
         </View>
       </View>
-    </Pressable>
+    </Card>
   );
 }

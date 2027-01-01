@@ -32,6 +32,9 @@ const CLASSES: Record<TextVariant, string> = {
   monoCaps: "text-mono-caps font-mono text-text-2 uppercase",
 };
 
+const COLOUR_CLASS =
+  /(^|\s)text-(text-[123]|food|water|air|producer|honey|alert|action|white|black|ink)(\s|$)/;
+
 interface AppTextProps extends RNTextProps {
   variant?: TextVariant;
   className?: string;
@@ -39,7 +42,14 @@ interface AppTextProps extends RNTextProps {
 
 export const AppText = forwardRef<ComponentRef<typeof RNText>, AppTextProps>(
   ({ variant = "body", className, ...rest }, ref) => {
-    return <RNText ref={ref} className={`${CLASSES[variant]} ${className ?? ""}`} {...rest} />;
+    // If the caller sets its own text colour, drop the variant's default
+    // colour. Otherwise both classes compete and the default can win,
+    // which made accent colours (green verdicts, blue links) render black.
+    let base = CLASSES[variant];
+    if (className && COLOUR_CLASS.test(className)) {
+      base = base.replace(/text-text-[123]/g, "").trim();
+    }
+    return <RNText ref={ref} className={`${base} ${className ?? ""}`} {...rest} />;
   },
 );
 AppText.displayName = "AppText";

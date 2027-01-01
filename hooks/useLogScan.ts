@@ -19,7 +19,6 @@ export function useLogScan() {
       if (error) throw error;
     },
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["today-summary"] });
       qc.invalidateQueries({ queryKey: ["scan-history"] });
     },
   });

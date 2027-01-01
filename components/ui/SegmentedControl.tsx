@@ -1,5 +1,6 @@
 import { Pressable, View } from "react-native";
 import { AppText } from "./Text";
+import { elevation } from "./elevation";
 
 interface Option<T extends string> {
   value: T;
@@ -18,7 +19,7 @@ export function SegmentedControl<T extends string>({
   onChange,
 }: SegmentedControlProps<T>) {
   return (
-    <View className="bg-grey6 rounded-pill p-1 flex-row">
+    <View className="rounded-pill p-1 flex-row" style={{ backgroundColor: "rgba(118,118,128,0.12)" }}>
       {options.map((opt) => {
         const active = opt.value === value;
         return (
@@ -26,7 +27,10 @@ export function SegmentedControl<T extends string>({
             key={opt.value}
             onPress={() => onChange(opt.value)}
             className="flex-1 items-center justify-center rounded-pill"
-            style={{ backgroundColor: active ? "#fff" : "transparent", paddingVertical: 8 }}
+            style={[
+              { backgroundColor: active ? "#fff" : "transparent", paddingVertical: 8 },
+              active ? elevation.soft : null,
+            ]}
           >
             <AppText
               className="text-sub font-sans-semibold"

@@ -14,6 +14,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter, Stack } from "expo-router";
 import { searchPlaces, type PlaceResult } from "@/services/geocoding";
 import { useLocation } from "@/store/location";
+import { useLocateMe } from "@/hooks/useLocateMe";
+import { LOCATION_PROBLEM } from "@/components/ui/AreaPicker";
 import { Icon } from "@/components/ui/Icon";
 import { AppText } from "@/components/ui/Text";
 import { GroupedList } from "@/components/ui/GroupedList";
@@ -23,26 +25,35 @@ export default function LocationPicker() {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<PlaceResult[]>([]);
   const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const { locating, locate } = useLocateMe();
 
   const isOverride = useLocation((s) => s.isOverride);
   const currentCity = useLocation((s) => s.city);
-  const currentCountry = useLocation((s) => s.country);
   const setOverride = useLocation((s) => s.setOverride);
-  const clearOverride = useLocation((s) => s.clearOverride);
 
   // Simple debounce: search 250ms after the user stops typing.
   useEffect(() => {
     if (query.trim().length < 2) {
       setResults([]);
+      setLoading(false);
       return;
     }
+    let stale = false;
     setLoading(true);
+    setFailed(false);
     const handle = setTimeout(async () => {
-      const places = await searchPlaces(query);
-      setResults(places);
+      const places = await searchPlaces(query).catch(() => null);
+      if (stale) return; // a newer search has started
+      setResults(places ?? []);
+      setFailed(places === null);
       setLoading(false);
     }, 250);
-    return () => clearTimeout(handle);
+    return () => {
+      stale = true;
+      clearTimeout(handle);
+    };
   }, [query]);
 
   const onSelect = useCallback(
@@ -90,8 +101,10 @@ export default function LocationPicker() {
         >
           <Pressable
             onPress={() => router.back()}
+            accessibilityRole="button"
+            accessibilityLabel="Close"
             className="bg-grey6 rounded-full items-center justify-center"
-            style={{ width: 36, height: 36 }}
+            style={{ width: 44, height: 44 }}
           >
             <Icon name="close" size={16} color="#000" strokeWidth={2.2} />
           </Pressable>
@@ -99,15 +112,15 @@ export default function LocationPicker() {
             className="font-mono text-text-2"
             style={{ fontSize: 10, letterSpacing: 0.6 }}
           >
-            CHECK ANOTHER PLACE
+            YOUR AREA
           </AppText>
-          <View style={{ width: 36 }} />
+          <View style={{ width: 44 }} />
         </View>
 
         <View className="px-5 pt-5">
-          <AppText variant="title1">Anywhere in the world</AppText>
+          <AppText variant="title1">Find your area</AppText>
           <AppText className="text-sub text-text-2 mt-1">
-            See air, water and UV for any city.
+            Search for your city, town or region.
           </AppText>
         </View>
 
@@ -149,23 +162,25 @@ export default function LocationPicker() {
         {isOverride ? (
           <View className="px-4" style={{ marginBottom: 12 }}>
             <Pressable
-              onPress={() => {
-                clearOverride();
-                router.back();
+              disabled={locating}
+              onPress={async () => {
+                const result = await locate();
+                if (result === "ready") router.back();
+                else setProblem(LOCATION_PROBLEM[result]);
               }}
               className="bg-action rounded-card flex-row items-center justify-center active:opacity-80"
               style={{ height: 50, gap: 8 }}
             >
               <Icon name="locate" size={18} color="#fff" strokeWidth={2} />
               <AppText className="text-white font-sans-semibold">
-                Back to my current location
+                {locating ? "Finding you…" : "Use my location"}
               </AppText>
             </Pressable>
             <AppText
               className="text-caption text-text-3 text-center"
               style={{ marginTop: 6 }}
             >
-              Currently showing {currentCity} ({currentCountry})
+              {problem ?? `Currently showing ${currentCity}`}
             </AppText>
           </View>
         ) : null}
@@ -187,7 +202,7 @@ export default function LocationPicker() {
                   className="bg-white rounded-full items-center justify-center"
                   style={{ width: 36, height: 36 }}
                 >
-                  <Icon name="location" size={18} color="#007aff" strokeWidth={1.8} />
+                  <Icon name="location" size={18} color="#1c1c1e" strokeWidth={1.8} />
                 </View>
                 <View className="flex-1 min-w-0">
                   <AppText
@@ -213,17 +228,18 @@ export default function LocationPicker() {
         ) : query.trim().length >= 2 ? (
           <View className="px-7 items-center" style={{ paddingTop: 40 }}>
             <AppText className="text-sub text-text-2 text-center">
-              No places match &ldquo;{query}&rdquo;.
+              {failed
+                ? "We couldn’t search just now. Check your connection."
+                : `No places match “${query}”.`}
             </AppText>
           </View>
         ) : (
           <View className="px-7" style={{ paddingTop: 40, gap: 12 }}>
             <SuggestionRow query="London" onPick={setQuery} />
-            <SuggestionRow query="New York" onPick={setQuery} />
-            <SuggestionRow query="Tokyo" onPick={setQuery} />
-            <SuggestionRow query="Mexico City" onPick={setQuery} />
-            <SuggestionRow query="Mumbai" onPick={setQuery} />
-            <SuggestionRow query="Cape Town" onPick={setQuery} />
+            <SuggestionRow query="Birmingham" onPick={setQuery} />
+            <SuggestionRow query="Leeds" onPick={setQuery} />
+            <SuggestionRow query="Swansea" onPick={setQuery} />
+            <SuggestionRow query="Derry" onPick={setQuery} />
           </View>
         )}
       </ScrollView>
