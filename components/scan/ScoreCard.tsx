@@ -3,7 +3,7 @@ import { Linking, View } from "react-native";
 import { Icon } from "@/components/ui/Icon";
 import { cardStyle, Heading, PillButton, Press, Sheet, Txt } from "@/components/ui/kit";
 import { C, SCORE_LEVELS, scoreLevel } from "@/components/ui/theme";
-import { PARTIAL_CAP, ULTRA_PROCESSED_CAP } from "@/services/scoring";
+import { PARTIAL_CAP, ULTRA_PROCESSED_CAP, WEIGHTS } from "@/services/scoring";
 import type { PartialScore, TraceScore } from "@/types";
 
 interface ScoreCardProps {
@@ -166,45 +166,51 @@ interface HowSheetProps {
 // Mirrors the rules in services/scoring.ts.
 export function HowSheet({ visible, score, partial, fromPack, onClose }: HowSheetProps) {
   const b = score?.breakdown;
-  // Without additive information the other parts are scaled up: 50, 10 and
-  // 10 out of 70.
-  const noAdditives = b?.additives.count === null;
-  const small = noAdditives ? "About 14%" : "10%";
-  const drink = b?.nutrition.basis === "drink";
+  const nutrition = b?.nutrition;
+  const drink = nutrition?.basis === "drink";
+  // Parts we have no information for are left out and the rest scaled up.
+  const known = {
+    nutrition: !b || nutrition?.score != null,
+    nova: true,
+    additives: !b || b.additives.score !== null,
+  };
+  const total =
+    (known.nutrition ? WEIGHTS.nutrition : 0) +
+    WEIGHTS.nova +
+    (known.additives ? WEIGHTS.additives : 0);
+  const share = (part: keyof typeof WEIGHTS) =>
+    !known[part]
+      ? "Left out"
+      : total === 100
+        ? `${WEIGHTS[part]}%`
+        : `About ${Math.round((WEIGHTS[part] / total) * 100)}%`;
   const parts = [
     {
+      name: b ? `Nutrition per 100 ${drink ? "ml" : "g"}` : "Nutrition per 100 g or 100 ml",
+      share: share("nutrition"),
+      mine: nutrition
+        ? [
+            ...nutrition.parts.map((p) => `${p.name.toLowerCase()} ${p.level.toLowerCase()}`),
+            ...nutrition.missing.map((name) => `${name.toLowerCase()} not listed`),
+          ].join(", ")
+        : "Fat, saturates, sugars and salt",
+      points: nutrition?.score == null ? undefined : Math.round(nutrition.score),
+    },
+    {
       name: "How processed it is",
-      share: noAdditives ? "About 71%" : "Half the score",
+      share: share("nova"),
       mine: b ? `NOVA group ${b.nova.tier} of 4${fromPack ? ", our estimate" : ""}` : null,
       points: b?.nova.score,
     },
     {
       name: "Additives",
-      share: noAdditives ? "Left out" : "30%",
+      share: share("additives"),
       mine: b
         ? b.additives.count === null
           ? "Additive information is missing"
           : `${b.additives.count} counted`
         : null,
       points: b?.additives.score ?? undefined,
-    },
-    {
-      name: "Where it’s sold",
-      share: small,
-      mine: b
-        ? {
-            verified: "Listed as sold in the UK",
-            imported: "Not listed as sold in the UK",
-            unknown: "No country listed",
-          }[b.provenance.status]
-        : null,
-      points: b?.provenance.score,
-    },
-    {
-      name: b ? `Nutrition per 100 ${drink ? "ml" : "g"}` : "Nutrition per 100 g or 100 ml",
-      share: small,
-      mine: b ? "Sugar, salt, saturated fat, fibre and protein" : null,
-      points: b?.nutrition.score,
     },
   ];
   return (
@@ -255,9 +261,13 @@ export function HowSheet({ visible, score, partial, fromPack, onClose }: HowShee
       ) : null}
       <Txt size={15} color={C.muted} leading={1.5} style={{ marginTop: 14 }}>
         Ultra-processed products (NOVA group 4) can’t score above {ULTRA_PROCESSED_CAP}, so they
-        always show as Low. If additive information is missing, we leave that part out and the
-        others count for more. Ready-to-drink products use the UK label limits for drinks, and
-        everything else uses the limits for food.
+        always show as Low. If additive or nutrition information is missing, we leave that part out
+        and the others count for more.
+      </Txt>
+      <Txt size={15} color={C.muted} leading={1.5} style={{ marginTop: 10 }}>
+        For nutrition, a low level gets 100 points, medium 50 and high 0, and we average the ones
+        that are listed. The levels are the UK front-of-pack limits, which are different for drinks
+        and food.
       </Txt>
       <Txt size={15} color={C.muted} leading={1.5} style={{ marginTop: 10 }}>
         If we don’t know how processed a product is, it gets a partial score from nutrition only.

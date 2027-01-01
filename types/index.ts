@@ -60,8 +60,15 @@ export interface TraceScore {
     additives:
       | { count: number; risk: "low" | "medium" | "high"; score: number }
       | { count: null; risk: "unknown"; score: null };
-    provenance: { status: "verified" | "unknown" | "imported"; score: number };
-    nutrition: { score: number; notes: string; basis: "food" | "drink" };
+    // Shown, but not part of the score.
+    provenance: { status: "verified" | "unknown" | "imported" };
+    // Score is null when none of the four figures are listed.
+    nutrition: {
+      score: number | null;
+      parts: PartialScore["parts"];
+      missing: string[];
+      basis: "food" | "drink";
+    };
     certifications: string[];
   };
 }

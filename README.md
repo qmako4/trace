@@ -187,14 +187,13 @@ The Trace score is a 0–100 number, weighted as follows:
 
 | Weight | Component | Source |
 |---|---|---|
-| 50% | NOVA classification (1–4) | OFF auto-derives from ingredients; system by Monteiro et al |
-| 15% | Ingredient quality | Proxied via NOVA + additive density |
-| 15% | Additive count + EFSA risk | OFF `additives_tags` cross-referenced with our EFSA high-risk list |
-| 10% | Provenance | UK origin / verified producer / unknown |
-| 10% | Nutrient density | Sugar / salt / sat-fat / fibre / protein per 100 g, or per 100 ml for ready-to-drink products, vs the UK front-of-pack label limits |
+| 40% | Nutrition | Average of the UK front-of-pack levels for fat, saturates, sugars and salt (low 100, medium 50, high 0), per 100 g, or per 100 ml for ready-to-drink products |
+| 35% | NOVA classification (1–4) | OFF auto-derives from ingredients; system by Monteiro et al |
+| 25% | Additive count + EFSA risk | OFF `additives_tags` cross-referenced with our EFSA high-risk list |
 
+- Where a product is sold doesn't count.
 - NOVA 4 products are capped at 39, so they always show as "Low".
-- If OFF has no additive information, both 15% parts are left out and the other weights are scaled up to 100%.
+- If OFF has no additive or no nutrition information, that part is left out and the other weights are scaled up to 100%. If only some of the four nutrition figures are listed, the average uses those.
 - Products with no NOVA group get a partial score from nutrition only: the average of their UK front-of-pack levels for fat, saturates, sugars and salt (low 100, medium 50, high 0), capped at 59. If any of the four is missing there is no score.
 - People can add the ingredients from the pack for those products. We then count additives and estimate the NOVA group from the ingredient rules on [OFF's NOVA page](https://world.openfoodfacts.org/nova), and label the result as an estimate. See `services/packIngredients.ts`.
 

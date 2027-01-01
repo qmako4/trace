@@ -56,8 +56,8 @@ test("added ingredients give a full score, Open Food Facts wins if it has a grou
   const added = withPackIngredients(product(), "Wheat flour, butter, sugar, salt");
   assert.equal(added.from_pack, true);
   assert.equal(added.additives_n, 0);
-  // 55*.5 + 95*.3 + 85*.1 + 60*.1 = 70.5
-  assert.equal(scoreIfKnown(added)?.score, 71);
+  // 25*.4 + 55*.35 + 95*.25 = 53
+  assert.equal(scoreIfKnown(added)?.score, 53);
   const upf = scoreIfKnown(withPackIngredients(product(), "sugar, emulsifier (E471)"));
   assert.ok(upf && upf.score <= 39);
   const known = product({ nova_group: 1 });

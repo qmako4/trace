@@ -80,9 +80,15 @@ export function BreakdownList({ score }: BreakdownListProps) {
     },
     {
       caption: "NUTRITION",
-      verdict: score.breakdown.nutrition.notes,
-      status: score.breakdown.nutrition.score >= 70 ? "ok" : "warn",
-      pill: `${score.breakdown.nutrition.score}/100`,
+      verdict:
+        score.breakdown.nutrition.parts
+          .map((p) => `${p.name} ${p.level.toLowerCase()}`)
+          .join(", ") || "Not listed.",
+      status: (score.breakdown.nutrition.score ?? 0) >= 70 ? "ok" : "warn",
+      pill:
+        score.breakdown.nutrition.score === null
+          ? "Unknown"
+          : `${Math.round(score.breakdown.nutrition.score)}/100`,
     },
     {
       caption: "CERTIFICATIONS",

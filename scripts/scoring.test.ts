@@ -30,7 +30,7 @@ test("the best possible ultra-processed product is still Low", () => {
   const best = calculateTraceScore(
     product({
       nova_group: 4,
-      nutriments: { sugars_100g: 0, salt_100g: 0, fiber_100g: 10, proteins_100g: 20 },
+      nutriments: { sugars_100g: 0, salt_100g: 0, fat_100g: 0, "saturated-fat_100g": 0 },
     }),
     "producer",
   );
@@ -47,14 +47,12 @@ test("the cap leaves lower scores and other groups alone", () => {
       nova_group: 4,
       additives_n: 6,
       countries_tags: ["en:france"],
-      nutriments: { sugars_100g: 50, salt_100g: 2, "saturated-fat_100g": 10 },
+      nutriments: { fat_100g: 30, sugars_100g: 50, salt_100g: 2, "saturated-fat_100g": 10 },
     }),
   );
-  // 25*.5 + 50*.3 + 55*.1 + 30*.1
-  assert.equal(poor.score, 36);
+  // 0*.4 + 25*.35 + 50*.25 = 21.25
+  assert.equal(poor.score, 21);
   assert.equal(poor.cappedFrom, null);
-  // 55*.5 + 95*.3 + 85*.1 + 70*.1 = 71.5
-  assert.equal(calculateTraceScore(product({ nova_group: 3 })).score, 72);
 });
 
 test("missing additive information is left out, a real zero is not", () => {
@@ -63,8 +61,8 @@ test("missing additive information is left out, a real zero is not", () => {
   for (const additives_n of [null, undefined]) {
     const s = calculateTraceScore(product({ nova_group: 3, additives_n } as Partial<OFFProduct>));
     assert.deepEqual(s.breakdown.additives, { count: null, risk: "unknown", score: null });
-    // (55*.5 + 85*.1 + 70*.1) / .7 = 61.4
-    assert.equal(s.score, 61);
+    // No nutrition either, so only the processing group is left.
+    assert.equal(s.score, 55);
   }
 });
 
@@ -89,35 +87,47 @@ test("our own product copy keeps missing additives missing", () => {
   assert.equal(additives({ additives_n: 0 }), 0);
 });
 
-test("drinks use the drink limits for sugar", () => {
-  const sugar = (sugars_100g: number) =>
-    nutrition({ categories_tags: DRINK, nutriments: { sugars_100g } });
-  assert.deepEqual(sugar(2.5), { score: 76, notes: "balanced macros", basis: "drink" });
-  assert.deepEqual(sugar(2.6), { score: 61, notes: "medium sugar", basis: "drink" });
-  assert.deepEqual(sugar(10.6), { score: 61, notes: "medium sugar", basis: "drink" });
-  assert.equal(sugar(11.25).notes, "medium sugar");
-  assert.deepEqual(sugar(11.3), { score: 52, notes: "high sugar", basis: "drink" });
+const SHORTBREAD = { fat_100g: 29, "saturated-fat_100g": 18, sugars_100g: 24, salt_100g: 0.2 };
+
+test("nutrition is 40%, processing 35%, additives 25%", () => {
+  // 25*.4 + 55*.35 + 95*.25 = 53
+  const p = product({ nova_group: 3, nutriments: SHORTBREAD });
+  assert.equal(calculateTraceScore(p).score, 53);
+  // (25*.4 + 55*.35) / .75 = 39
+  assert.equal(calculateTraceScore({ ...p, additives_n: null }).score, 39);
+  // (55*.35 + 95*.25) / .6 = 71.7
+  assert.equal(calculateTraceScore({ ...p, nutriments: {} }).score, 72);
 });
 
-test("drinks use the drink limits for salt and saturates", () => {
-  const n = (nutriments: OFFProduct["nutriments"]) =>
-    nutrition({ categories_tags: DRINK, nutriments }).score;
-  assert.equal(n({ salt_100g: 0.75 }), 70);
-  assert.equal(n({ salt_100g: 0.8 }), 58);
-  assert.equal(n({ "saturated-fat_100g": 2.5 }), 70);
-  assert.equal(n({ "saturated-fat_100g": 2.6 }), 60);
+test("where it's sold doesn't change the score", () => {
+  const sold = (countries_tags: string[]) =>
+    calculateTraceScore(product({ nova_group: 3, countries_tags, nutriments: SHORTBREAD })).score;
+  assert.equal(sold(["en:france"]), sold(["en:united-kingdom"]));
+  assert.equal(sold([]), 53);
 });
 
-test("food limits are unchanged", () => {
-  const n = (nutriments: OFFProduct["nutriments"]) => nutrition({ nutriments });
-  assert.equal(n({ sugars_100g: 4.9 }).score, 76);
-  assert.equal(n({ sugars_100g: 5 }).score, 70);
-  assert.deepEqual(n({ sugars_100g: 22.5 }), { score: 70, notes: "balanced macros", basis: "food" });
-  assert.deepEqual(n({ sugars_100g: 22.6 }), { score: 52, notes: "high sugar", basis: "food" });
-  assert.equal(n({ salt_100g: 1.5 }).score, 70);
-  assert.equal(n({ salt_100g: 1.6 }).score, 58);
-  assert.equal(n({ "saturated-fat_100g": 5 }).score, 70);
-  assert.equal(n({ "saturated-fat_100g": 5.1 }).score, 60);
+test("nutrition figures that aren't listed are left out, a real zero is not", () => {
+  const none = nutrition({});
+  assert.equal(none.score, null);
+  assert.equal(none.missing.length, 4);
+  const some = nutrition({ nutriments: { sugars_100g: 30, salt_100g: 0 } });
+  assert.equal(some.score, 50);
+  assert.deepEqual(some.missing, ["Fat", "Saturates"]);
+});
+
+test("drinks use the drink limits, food uses the food limits", () => {
+  const points = (nutriments: OFFProduct["nutriments"], categories_tags: string[] = []) =>
+    nutrition({ nutriments, categories_tags }).score;
+  assert.equal(points({ sugars_100g: 2.5 }, DRINK), 100);
+  assert.equal(points({ sugars_100g: 11.25 }, DRINK), 50);
+  assert.equal(points({ sugars_100g: 11.3 }, DRINK), 0);
+  assert.equal(points({ salt_100g: 0.8 }, DRINK), 0);
+  assert.equal(points({ "saturated-fat_100g": 2.6 }, DRINK), 0);
+  assert.equal(points({ sugars_100g: 11.3 }), 50);
+  assert.equal(points({ sugars_100g: 22.5 }), 50);
+  assert.equal(points({ sugars_100g: 22.6 }), 0);
+  assert.equal(points({ salt_100g: 1.6 }), 0);
+  assert.equal(points({ "saturated-fat_100g": 5.1 }), 0);
 });
 
 // Category tags copied from Open Food Facts.
