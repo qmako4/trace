@@ -4,7 +4,7 @@ import { Icon } from "@/components/ui/Icon";
 import { Heading, PillButton, Press, Sheet, Txt } from "@/components/ui/kit";
 import { Ring } from "@/components/ui/Ring";
 import { C, scoreLevel } from "@/components/ui/theme";
-import { DAY_LIMIT, LOW_CAP, PARTIAL_CAP, WEIGHTS } from "@/services/scoring";
+import { DAY_LIMIT, LOW_CAP, PARTIAL_CAP, RED_CAP, RED_PENALTY, WEIGHTS } from "@/services/scoring";
 import type { PartialScore, SugarSalt, TraceScore } from "@/types";
 
 // Why there's no full score: we don't score this kind of product, the
@@ -79,6 +79,7 @@ export function ScoreCard({ name, brand, score, partial, gap, fromPack, onAddIng
           {NO_SCORE[gap ?? "figures"]}
         </Txt>
       ) : null}
+      <PenaltyNote points={score?.additivePenalty ?? partial?.additivePenalty ?? 0} />
       {!score && partial ? (
         <Txt size={15} color={C.muted} style={{ marginTop: 14 }}>
           {fromPack
@@ -130,6 +131,20 @@ export function ScoreCard({ name, brand, score, partial, gap, fromPack, onAddIng
   );
 }
 
+export function PenaltyNote({ points }: { points: number }) {
+  if (points === 0) return null;
+  return (
+    <View
+      accessible
+      style={{ marginTop: 16, borderRadius: 14, backgroundColor: "#fbece5", paddingVertical: 11, paddingHorizontal: 14 }}
+    >
+      <Txt size={15} weight={600} color="#a53a0e">
+        {points} {points === 1 ? "point" : "points"} off for a higher concern additive
+      </Txt>
+    </View>
+  );
+}
+
 interface HowSheetProps {
   visible: boolean;
   score?: TraceScore | null;
@@ -163,7 +178,7 @@ export function HowSheet({ visible, score, partial, fromPack, onClose }: HowShee
       name: "How processed it is",
       share: partial ? "Left out" : `${WEIGHTS.nova}%`,
       mine: b
-        ? `NOVA group ${b.nova.tier} of 4${fromPack || b.nova.estimated ? ", our estimate" : ""}`
+        ? `Group ${b.nova.tier} of 4${fromPack || b.nova.estimated ? ", our estimate" : ""}`
         : null,
       points: b?.nova.points,
     },
@@ -214,14 +229,14 @@ export function HowSheet({ visible, score, partial, fromPack, onClose }: HowShee
         </Txt>
       ) : null}
       <Txt size={15} color={C.muted} leading={1.5} style={{ marginTop: 14 }}>
-        Type of food comes from long-term studies of what people eat and how long they live. Nuts,
+        Type of food comes from studies that followed what people eat, and how long they live, for years. Nuts,
         olive oil, whole grains, vegetables, fish and yogurt do best. Sugary drinks and processed
         meat do worst. Sweet and savoury snacks can’t score above {LOW_CAP}, which is our own rule.
       </Txt>
       <Txt size={15} color={C.muted} leading={1.5} style={{ marginTop: 10 }}>
         For sugar and salt, a day’s limit in 100 g gets no points: {DAY_LIMIT.sugar} g of sugar or{" "}
-        {DAY_LIMIT.salt} g of salt. Drinks count a 330 ml can. Packs don’t split added sugar from
-        natural sugar, so if any is added we count it all.
+        {DAY_LIMIT.salt} g of salt. Drinks count a 330 ml can. Packs don’t say
+        how much sugar was added, so if any was, we count it all.
       </Txt>
       <Txt size={15} color={C.muted} leading={1.5} style={{ marginTop: 10 }}>
         If we don’t know how processed a product is, it gets a partial score of up to {PARTIAL_CAP}.
@@ -229,10 +244,12 @@ export function HowSheet({ visible, score, partial, fromPack, onClose }: HowShee
         publishes.
       </Txt>
       <Txt size={15} color={C.muted} leading={1.5} style={{ marginTop: 10 }}>
-        Additives are listed with what safety bodies say about them, but they don’t change the score.
+        If a product has an additive marked red, we take {RED_PENALTY} points off and it can’t score
+        above {RED_CAP}. Red means a health body says it could cause cancer or isn’t safe, or UK packs
+        must carry a health warning. How many points to take off is our own choice.
       </Txt>
       <Txt size={15} color={C.muted} leading={1.5} style={{ marginTop: 10 }}>
-        These studies show links, not proof, and how much each part counts is our own judgement. The
+        These studies show links, not proof. How much each part counts is our own choice. The
         score isn’t medical advice. Product facts come from Open Food Facts.
       </Txt>
       <Press
@@ -241,7 +258,7 @@ export function HowSheet({ visible, score, partial, fromPack, onClose }: HowShee
         style={{ minHeight: 44, justifyContent: "center" }}
       >
         <Txt size={15} weight={600} style={{ textDecorationLine: "underline" }}>
-          What NOVA groups mean
+          What the processing groups mean
         </Txt>
       </Press>
       <PillButton full height={54} label="Got it" onPress={onClose} style={{ marginTop: 12 }} />

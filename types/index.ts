@@ -75,11 +75,12 @@ export interface TraceScore {
   score: number; // 0–100
   // What the parts added up to, when a limit lowered it.
   cappedFrom: number | null;
+  additivePenalty: number; // points a higher-concern additive took off
   breakdown: {
     type: FoodType;
     nova: { tier: 1 | 2 | 3 | 4; points: number; estimated: boolean };
     sugarSalt: SugarSalt;
-    // Shown, not scored. Null means Open Food Facts doesn't say.
+    // How many. Null means Open Food Facts doesn't say.
     additives: number | null;
   };
 }
@@ -87,6 +88,7 @@ export interface TraceScore {
 // For products with no processing group.
 export interface PartialScore {
   score: number; // 0–59
+  additivePenalty: number;
   type: FoodType;
   sugarSalt: SugarSalt;
 }

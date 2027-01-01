@@ -1,13 +1,12 @@
 // The good and bad points shown under a score. They come from the same facts
-// as the score (services/scoring.ts), plus additives and fibre, which are
-// shown but don't change it. Tested in scripts/reasons.test.ts.
+// as the score (services/scoring.ts), plus fibre, which is shown but doesn't
+// change it. Tested in scripts/reasons.test.ts.
 
 import type { FoodType, OFFProduct } from "@/types";
-import { additivesFor, worstConcern, type Additive, type Source } from "./additives";
+import { productAdditives, worstConcern, type Additive, type Source } from "./additives";
 import { foodType, isScored } from "./foodTypes";
 import { isDrink } from "./ingredients";
-import { additivesIn } from "./packIngredients";
-import { DAY_LIMIT, LOW_CAP, sugarAndSalt } from "./scoring";
+import { DAY_LIMIT, LOW_CAP, RED_PENALTY, sugarAndSalt } from "./scoring";
 
 export type ReasonIcon = "sugar" | "salt" | "factory" | "food" | "leaf" | "additive" | "fibre";
 
@@ -48,10 +47,10 @@ const TYPE_SOURCES: Record<string, Source> = {
 };
 
 const TYPE_NOTES: Record<string, string> = {
-  "Diet drink": "Studies link them with earlier death, but people already at risk may be more likely to choose them.",
-  "Dark chocolate": "Studies link it with a lower risk of type 2 diabetes. It’s still high in sugar or fat.",
-  Milk: "Studies found no clear change in early deaths overall, but fewer heart deaths.",
-  Cheese: "Studies found no clear change in early deaths overall, but fewer heart deaths.",
+  "Diet drink": "People who drink a lot of them tend to die earlier. But people who already have health problems may choose them more, so the drink may not be to blame.",
+  "Dark chocolate": "People who eat it get type 2 diabetes less often. It’s still high in sugar or fat.",
+  Milk: "People who have a lot of it live about as long as others, and fewer die of heart disease.",
+  Cheese: "People who have a lot of it live about as long as others, and fewer die of heart disease.",
   Water: "Nothing better to drink. It’s what we compare other drinks with.",
 };
 
@@ -64,7 +63,7 @@ function typeReason(t: FoodType): { good: boolean; reason: Reason } | null {
       reason: {
         ...base,
         subtitle: `Can’t score above ${LOW_CAP}`,
-        detail: "Studies found no clear link between packaged snacks and early death. Keeping them in Low is our own rule.",
+        detail: "Studies haven’t clearly shown that packaged snacks shorten lives. Keeping them in Low is our own rule.",
         source,
       },
     };
@@ -76,18 +75,18 @@ function typeReason(t: FoodType): { good: boolean; reason: Reason } | null {
   const good = t.points >= 75;
   const [subtitle, text] =
     t.points === 100
-      ? ["Linked with living longer", "In long-term studies, people who ate more of this tended to live longer."]
+      ? ["Linked with living longer", "Scientists followed people for years. Those who ate more of this tended to live longer."]
       : t.points === 75
-        ? ["Some signs of benefit", "Long-term studies show some signs of benefit."]
+        ? ["Some signs of benefit", "Scientists followed people for years and saw some signs that this is good for you."]
         : t.points === 20
-          ? ["Some signs of harm", "Long-term studies show some signs of harm."]
-          : ["Linked with earlier death", "In long-term studies, people who had more of this tended to die earlier."];
+          ? ["Some signs of harm", "Scientists followed people for years and saw some signs that a lot of this is bad for you."]
+          : ["Linked with earlier death", "Scientists followed people for years. Those who had more of this tended to die earlier."];
   return {
     good,
     reason: {
       ...base,
       subtitle,
-      detail: `${TYPE_NOTES[t.name] ?? text} This is a link, not proof.`,
+      detail: `${TYPE_NOTES[t.name] ?? text} That’s a link, not proof.`,
       source,
     },
   };
@@ -96,10 +95,7 @@ function typeReason(t: FoodType): { good: boolean; reason: Reason } | null {
 const grams = (n: number) => `${Number(n.toFixed(n < 1 ? 2 : 1))} g`;
 
 function additiveReason(product: OFFProduct): { where: keyof Reasons; reason: Reason } | null {
-  // Open Food Facts misses some that the ingredients name. Chalk and vitamin C
-  // are left to its tags, because flour and juice have them added as nutrients.
-  const named = additivesIn(product.ingredients_text ?? "").filter((e) => e !== "e170" && e !== "e300");
-  const list = additivesFor([...(product.additives_tags ?? []), ...named]);
+  const list = productAdditives(product);
   if (list.length === 0) {
     // No tags can also mean nobody has added the ingredients yet.
     if (!product.ingredients_text || (product.additives_n ?? 0) > 0) return null;
@@ -111,7 +107,7 @@ function additiveReason(product: OFFProduct): { where: keyof Reasons; reason: Re
         title: "No additives found",
         subtitle: "In the listed ingredients",
         value: null,
-        detail: "We didn’t find any E numbers in the ingredients list. Flavourings don’t have E numbers, so they’re not counted.",
+        detail: "We didn’t spot any additives in the ingredients list. Flavourings aren’t counted.",
         source: null,
       },
     };
@@ -136,7 +132,11 @@ function additiveReason(product: OFFProduct): { where: keyof Reasons; reason: Re
       title: "Additives",
       subtitle,
       value: String(list.length),
-      detail: "Additives don’t change the score.",
+      detail: `${
+        high > 0
+          ? `Higher concern additives are marked red. They take ${RED_PENALTY} points off a score, and keep it out of Good.`
+          : "None of these lower the score. Only ones marked red do."
+      } We can’t see how much of each one is in here.`,
       source: null,
       additives: list,
     },
@@ -166,7 +166,7 @@ export function reasonsFor(product: OFFProduct): Reasons {
       detail: `${portion} We use ${DAY_LIMIT.sugar} g as the most for a whole day. ${
         ss.juice
           ? "Sugar in juice counts the same way as added sugar."
-          : "Packs don’t split added from natural sugar, so this can include some natural sugar."
+          : "Packs don’t say how much sugar was added and how much was there naturally, so this counts both."
       }`,
       source: SUGAR_REVIEW,
     });
@@ -204,9 +204,9 @@ export function reasonsFor(product: OFFProduct): Reasons {
       id: "nova",
       icon: "factory",
       title: "Ultra-processed",
-      subtitle: "Processing group 4 of 4",
+      subtitle: "The most processed group, 4 of 4",
       value: null,
-      detail: `Studies link eating a lot of ultra-processed food with a higher risk of early death. Researchers rate that evidence as low certainty.${estimate}`,
+      detail: `Made in a factory, often with things you wouldn’t find in a kitchen. People who eat a lot of food like this tend to die earlier. That’s a link, not proof, and scientists aren’t very sure yet.${estimate}`,
       source: NOVA_REVIEW,
     });
   } else if (nova === 1 || nova === 2) {
@@ -218,7 +218,7 @@ export function reasonsFor(product: OFFProduct): Reasons {
       value: null,
       detail: `${
         nova === 1
-          ? "Whole food, or food that’s only been cleaned, cut, dried, frozen or pasteurised."
+          ? "Whole food, or food that’s only been cleaned, cut, dried, frozen or heated to kill germs."
           : "A kitchen basic made straight from whole food, like oil, butter or salt."
       }${estimate}`,
       source: NOVA_REVIEW,
@@ -238,12 +238,14 @@ export function reasonsFor(product: OFFProduct): Reasons {
       title: "High in fibre",
       subtitle: per,
       value: grams(fibre),
-      detail: "Food needs at least 6 g per 100 g to be called high in fibre on a pack. This doesn’t change the score.",
+      detail: "Fibre helps food move through your gut. A pack can say “high in fibre” from 6 g per 100 g. This doesn’t change the score.",
       source: { name: "Nutrition claims law", url: "https://www.legislation.gov.uk/eur/2006/1924/contents" },
     });
   }
 
   const a = additiveReason(product);
-  if (a) out[a.where].push(a.reason);
+  // A red one is the first thing to know.
+  if (a && a.reason.additives?.[0].concern === "high") out.negatives.unshift(a.reason);
+  else if (a) out[a.where].push(a.reason);
   return out;
 }

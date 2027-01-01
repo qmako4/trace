@@ -3,11 +3,13 @@
 //   40% Type of food, from long-term studies (services/foodTypes.ts)
 //   35% How processed it is (the NOVA group from Open Food Facts)
 //   25% Added sugar and salt: the worse of the two
+//   then 20 points off for a higher-concern ("red") additive
 //
 // The studies, the figures and the limits are in docs/SCORING.md. The
 // weights and cut-offs are Trace's own judgement.
 
 import type { OFFProduct, PartialScore, TraceScore } from "@/types";
+import { productAdditives } from "./additives";
 import { foodType, hasAddedSugar, isScored } from "./foodTypes";
 import { isDrink } from "./ingredients";
 
@@ -20,6 +22,11 @@ export const LOW_CAP = 39;
 // Highest score without a processing group: the top of "OK". We don't call
 // something Good without knowing how it's made.
 export const PARTIAL_CAP = 59;
+
+// One or more red additives take this off, and the result can't be Good.
+// Studies don't tell us how much worse two are than one.
+export const RED_PENALTY = 20;
+export const RED_CAP = 59;
 
 // A day's limit, in grams.
 export const DAY_LIMIT = { sugar: 25, salt: 5 } as const;
@@ -68,7 +75,12 @@ function build(product: OFFProduct): { score: TraceScore | null; partial: Partia
 
   const daysWorth = !sugarSalt.drink && sugarSalt.points === 0;
   const capped = type.treat || daysWorth;
-  const finish = (total: number, cap: number) => Math.round(Math.min(total, cap));
+  const red = productAdditives(product).some((a) => a.concern === "high");
+  const finish = (total: number, cap: number) => {
+    const before = Math.round(Math.min(total, cap));
+    const score = red ? Math.max(0, Math.min(before - RED_PENALTY, RED_CAP)) : before;
+    return { score, before, additivePenalty: before - score };
+  };
   const known = type.points * WEIGHTS.type + sugarSalt.points * WEIGHTS.sugarSalt;
 
   const tier = product.nova_group;
@@ -76,10 +88,15 @@ function build(product: OFFProduct): { score: TraceScore | null; partial: Partia
     // With no processing group the food type is most of the score, so we
     // need to know it.
     if (type.name === "Other food" || type.name === "Drink") return none;
+    const { score, additivePenalty } = finish(
+      known / (WEIGHTS.type + WEIGHTS.sugarSalt),
+      capped ? LOW_CAP : PARTIAL_CAP,
+    );
     return {
       score: null,
       partial: {
-        score: finish(known / (WEIGHTS.type + WEIGHTS.sugarSalt), capped ? LOW_CAP : PARTIAL_CAP),
+        score,
+        additivePenalty,
         type,
         sugarSalt,
       },
@@ -88,11 +105,12 @@ function build(product: OFFProduct): { score: TraceScore | null; partial: Partia
 
   const novaPoints = NOVA_POINTS[tier];
   const total = (known + novaPoints * WEIGHTS.nova) / 100;
-  const score = finish(total, capped ? LOW_CAP : 100);
+  const { score, before, additivePenalty } = finish(total, capped ? LOW_CAP : 100);
   return {
     score: {
       score,
-      cappedFrom: score < Math.round(total) ? Math.round(total) : null,
+      cappedFrom: before < Math.round(total) ? Math.round(total) : null,
+      additivePenalty,
       breakdown: {
         type,
         nova: { tier, points: novaPoints, estimated: !!product.nova_estimated },

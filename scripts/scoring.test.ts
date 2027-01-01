@@ -30,10 +30,8 @@ const REAL: Record<number, Row[]> = {
     ["Toblerone", "sweet-snacks chocolates milk-chocolates", "Sugar, whole MILK powder, honey (3%)", 4, 61.49, 0.129],
     ["Nutella", "desserts spreads sweet-spreads chocolate-spreads", "sugar, palm oil, HAZELNUTS (13%)", 4, 56.3, 0.107],
   ],
-  33: [
-    ["Coke Zero", "beverages soft-drinks artificially-sweetened-beverages sodas", "carbonated water, sweeteners (aspartame)", 4, 0, 0.02],
-    ["Streaky bacon", "prepared-meats bacon", "Pork, salt, sugar, sodium nitrite", 3, 0.333, 2.667],
-  ],
+  13: [["Streaky bacon", "prepared-meats bacon", "Pork, salt, sugar, sodium nitrite", 3, 0.333, 2.667]], // 33, then 20 off
+  33: [["Coke Zero", "beverages soft-drinks artificially-sweetened-beverages sodas", "carbonated water, sweeteners (aspartame)", 4, 0, 0.02]],
   28: [["Pringles", "snacks salty-snacks potatoes-and-their-products crisps", "Pommes de terre déshydratées, sel", 4, 0.9, 1]],
   39: [["Plain sugar", "sugars", "Sugar", 2, 100, 0]],
   37: [["Hovis white", "cereals-and-their-products breads white-breads", "_Wheat_ Flour, Water, Yeast, Salt", 4, 3.5, 0.885]],
@@ -133,4 +131,28 @@ test("milk is a drink, but powders, tea bags and squash are not", () => {
 test("no processing group still means no full score", () => {
   assert.equal(scoreIfKnown(product({ nova_group: null })), null);
   assert.ok(scoreIfKnown(product({ nova_group: 1 })));
+});
+
+test("a red additive takes 20 points off once, and keeps food out of Good", () => {
+  const food = (ingredients_text: string, tags: string[] = []) =>
+    scoreIfKnown(product({
+      nova_group: 3, categories_tags: ["en:fishes"], ingredients_text, additives_tags: tags,
+      nutriments: { sugars_100g: 0, salt_100g: 0.9 },
+    }));
+  const plain = food("Salmon, salt");
+  const one = food("Salmon, salt, preservative (sodium nitrite)");
+  const two = food("Salmon, salt, preservative (sodium nitrite), colour (E110)");
+  assert.equal(plain?.score, 82);
+  assert.equal(plain?.additivePenalty, 0);
+  assert.equal(one?.score, 59);
+  assert.equal(one?.additivePenalty, 23);
+  assert.equal(two?.score, 59);
+  // Amber ones don't count, and the score never goes below 0.
+  assert.equal(food("Salmon, salt", ["en:e450"])?.score, 82);
+  const cola = product({ nova_group: 4, categories_tags: ["en:sodas", "en:beverages"], ingredients_text: "Water, sugar, E102", nutriments: { sugars_100g: 11, salt_100g: 0 } });
+  assert.equal(scoreIfKnown(cola)?.score, 0);
+  assert.equal(scoreIfKnown(cola)?.additivePenalty, 0);
+  const partial = partialScore(product({ nova_group: null, categories_tags: ["en:fishes"], ingredients_text: "Salmon, E250", nutriments: { salt_100g: 0.9 } }));
+  assert.equal(partial?.score, 39);
+  assert.equal(partial?.additivePenalty, 20);
 });

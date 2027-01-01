@@ -34,8 +34,8 @@ test("bacon shows its nitrite even without figures", () => {
     additives_n: 1, additives_tags: ["en:e250"],
   });
   const r = reasonsFor(p);
-  assert.deepEqual(r.negatives.map((x) => x.title), ["Processed meat", "Additives"]);
-  assert.equal(r.negatives[1].additives?.[0].code, "E250");
+  assert.deepEqual(r.negatives.map((x) => x.title), ["Additives", "Processed meat"]);
+  assert.equal(r.negatives[0].additives?.[0].code, "E250");
 });
 
 test("whole milk has no negatives", () => {

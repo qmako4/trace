@@ -25,12 +25,46 @@ test("lists each additive once, worst first", () => {
   assert.equal(worstConcern([]), null);
 });
 
+const ALL = Array.from({ length: 1425 }, (_, i) => i + 100)
+  .flatMap((n) => ["", "a", "b", "c", "d", "e", "f"].map((end) => additive(`e${n}${end}`)))
+  .concat(additive("e14xx"));
+
 test("never rates an additive without a source", () => {
-  for (let n = 100; n < 1525; n++) {
-    for (const end of ["", "a", "b", "c", "d", "e", "f"]) {
-      const a = additive(`e${n}${end}`);
-      assert.equal(a.source === null, a.concern === "unrated", a.code);
-      if (a.source) assert.match(a.source.url, /^https:\/\//);
-    }
+  for (const a of ALL) {
+    assert.equal(a.sources.length === 0, a.concern === "unrated", a.code);
+    for (const s of a.sources) assert.match(s.url, /^https:\/\//);
+  }
+});
+
+test("every flagged additive says what it is, what studies found, why it matters and how sure they are", () => {
+  for (const a of ALL.filter((x) => x.concern === "high" || x.concern === "some")) {
+    assert.deepEqual(
+      a.facts.map((f) => f.title),
+      ["What it is", "What studies found", "Why it matters", "How sure are scientists?"],
+      a.code,
+    );
+  }
+});
+
+// Flesch-Kincaid: about the school year, in US grades, needed to read it.
+// Grade 9 is age 14 to 15.
+function grade(text: string): number {
+  const sentences = text.split(/[.!?:]+(?:\s|$)/).filter((s) => s.trim()).length;
+  const words = text.match(/[a-z’'-]+/gi) ?? [];
+  const syllables = words.reduce(
+    (n, w) => n + Math.max(1, (w.toLowerCase().replace(/(?:[^laeiouy]es|ed|[^laeiouy]e)$/, "").match(/[aeiouy]+/g) ?? []).length),
+    0,
+  );
+  return 0.39 * (words.length / sentences) + 11.8 * (syllables / words.length) - 15.59;
+}
+
+test("a 15-year-old can read it", () => {
+  const JARGON =
+    /carcinogen|genotox|nitrosamine|cohort|observational|cardiovascular|epidemiolog|inflammat|metaboli|laxative|polyol|adverse effect levels|hazard|insulin|microbiom|neurotox/i;
+  for (const a of ALL) {
+    const text = a.facts.map((f) => f.text).join(" ");
+    assert.doesNotMatch(text, JARGON, a.code);
+    assert.ok(grade(text) <= 9, `${a.code} reads at grade ${grade(text).toFixed(1)}`);
+    for (const s of text.split(/(?<=[.!?])\s/)) assert.ok(s.split(" ").length <= 32, `${a.code}: ${s}`);
   }
 });

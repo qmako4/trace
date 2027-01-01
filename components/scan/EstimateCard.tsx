@@ -2,6 +2,7 @@
 // clearly that it's an estimate.
 
 import { View } from "react-native";
+import { PenaltyNote } from "./ScoreCard";
 import { Txt } from "@/components/ui/kit";
 import { Ring } from "@/components/ui/Ring";
 import { C, scoreLevel } from "@/components/ui/theme";
@@ -49,6 +50,7 @@ export function EstimateCard({ estimate }: { estimate: IngredientEstimate }) {
           </View>
         </View>
       </View>
+      <PenaltyNote points={estimate.score.additivePenalty} />
       <Txt size={15} color={C.muted} style={{ marginTop: 14 }}>
         Estimated from the ingredients only. We guess the sugar and salt from their place in the
         list. Scan the barcode for a fuller score.

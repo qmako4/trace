@@ -145,11 +145,27 @@ export function AdditiveRow({ additive: a, startOpen }: { additive: Additive; st
         ) : null}
       </Press>
       {open ? (
-        <View style={{ paddingBottom: a.source ? 4 : 12 }}>
-          <Txt size={14} leading={1.5} color="#3f3f44">
-            {a.why}
-          </Txt>
-          {a.source ? <SourceLink source={a.source} /> : null}
+        <View style={{ paddingBottom: a.sources.length > 0 ? 4 : 12, gap: 10 }}>
+          {a.facts.map((f) => (
+            <View key={f.title}>
+              <Txt size={14} weight={700}>
+                {f.title}
+              </Txt>
+              <Txt size={15} leading={1.5} color="#3f3f44">
+                {f.text}
+              </Txt>
+            </View>
+          ))}
+          {a.sources.length > 0 ? (
+            <View>
+              <Txt size={14} weight={700}>
+                Read more
+              </Txt>
+              {a.sources.map((s) => (
+                <SourceLink key={s.url} source={s} />
+              ))}
+            </View>
+          ) : null}
         </View>
       ) : null}
     </View>
