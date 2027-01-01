@@ -1,0 +1,40 @@
+# Checks that the camera test compiles for iPhone. Nothing is signed,
+# published or sent to Apple.
+name: Camera test iOS compile
+
+on:
+  push:
+    branches: [claude/camera-test]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: camera-test-ios
+  cancel-in-progress: true
+
+jobs:
+  compile:
+    runs-on: xcode-27
+    timeout-minutes: 60
+    env:
+      APP_VARIANT: camera-test
+      CI: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx expo prebuild -p ios --no-install
+      - run: pod install
+        working-directory: ios
+      - name: Compile for a real iPhone, unsigned
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild -workspace *.xcworkspace -scheme TraceCameraTest -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build \
+            > build.log 2>&1 || { grep -nE "error:|fatal" build.log | head -40; tail -40 build.log; exit 1; }
+          tail -3 build.log

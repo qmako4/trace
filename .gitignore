@@ -31,8 +31,8 @@ yarn-error.*
 *.tsbuildinfo
 
 # bundles
-android/
-ios/
+/android/
+/ios/
 
 # log
 *.log
