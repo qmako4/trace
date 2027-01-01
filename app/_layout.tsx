@@ -65,6 +65,7 @@ export default function RootLayout() {
             <Stack.Screen name="scan-result" />
             <Stack.Screen name="scans" />
             <Stack.Screen name="add-ingredients" />
+            <Stack.Screen name="scan-ingredients" />
             {/* Not modal either: switching it to Product can open a scan result. */}
             <Stack.Screen name="photo-scan" options={{ animation: "slide_from_bottom" }} />
             <Stack.Screen name="air-quality" options={{ presentation: "modal" }} />

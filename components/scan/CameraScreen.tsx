@@ -188,6 +188,17 @@ export function CameraScreen({
           />
         ) : null}
 
+        {product ? (
+          <PillButton
+            label="Scan the ingredients instead"
+            bg={C.fill}
+            color={C.text}
+            height={48}
+            onPress={() => router.push("/scan-ingredients")}
+            style={{ alignSelf: "center" }}
+          />
+        ) : null}
+
         <Press
           onPress={() => (product ? router.push("/scans") : void choosePhoto())}
           style={{ minHeight: 44, justifyContent: "center", paddingHorizontal: 12 }}

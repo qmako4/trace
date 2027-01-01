@@ -67,6 +67,29 @@ export function ScanSection() {
           }
         />
         <Hero
+          bg={C.mist}
+          color={C.text}
+          eyebrow="No barcode needed"
+          title={"Scan the\ningredients"}
+          button="Scan the list"
+          onPress={() => router.push("/scan-ingredients")}
+          art={
+            <Svg width={130} height={150} style={{ position: "absolute", right: 0, bottom: 0 }}>
+              {[0, 1, 2, 3, 4, 5].map((i) => (
+                <Rect
+                  key={i}
+                  x={i % 2 ? 44 : 20}
+                  y={12 + i * 23}
+                  width={130}
+                  height={9}
+                  rx={4.5}
+                  fill={i === 2 ? C.accent : "#cbd6db"}
+                />
+              ))}
+            </Svg>
+          }
+        />
+        <Hero
           bg={C.sand}
           color={C.text}
           eyebrow="Calories"

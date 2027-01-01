@@ -110,7 +110,7 @@ export function cleanPackText(raw: string): string {
 }
 
 // The list itself, without storage advice or "may contain" wording.
-function listOnly(text: string): string {
+export function listOnly(text: string): string {
   return text.replace(AFTER_LIST, "").replace(MAY_CONTAIN, " ").trim();
 }
 
