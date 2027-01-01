@@ -15,7 +15,12 @@ concurrency:
 
 jobs:
   compile:
-    runs-on: xcode-27
+    # Xcode 27 Macs are sometimes unavailable, so Xcode 26 is checked too.
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [xcode-27, macos-26]
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     env:
       APP_VARIANT: camera-test
