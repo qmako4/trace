@@ -69,9 +69,16 @@ export default function ScanResultScreen() {
             </Heading>
             <Txt color={C.muted} style={{ textAlign: "center" }}>
               {missing
-                ? `Barcode ${barcode} isn’t in Open Food Facts, so there’s nothing to show.`
+                ? `Barcode ${barcode} isn’t in Open Food Facts. You can scan the ingredients list on the pack instead.`
                 : "Check your connection and the number, then try again."}
             </Txt>
+            {missing ? (
+              <PillButton
+                label="Scan the ingredients"
+                onPress={() => router.replace("/scan-ingredients")}
+                style={{ alignSelf: "center", marginTop: 8 }}
+              />
+            ) : null}
             {barcode && !missing ? (
               <PillButton
                 label="Try again"
