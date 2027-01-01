@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getProductByBarcode } from "@/services/openFoodFacts";
-import { withPackIngredients } from "@/services/packIngredients";
+import { withPackIngredients, withPlainMilk } from "@/services/packIngredients";
 import { partialScore, scoreIfKnown } from "@/services/scoring";
 import { supabase } from "@/services/supabase";
 import { isDemoMode } from "@/services/demoMode";
@@ -11,9 +11,9 @@ import type { OFFProduct, PartialScore, ScanHistoryRow, TraceScore } from "@/typ
 
 export interface ScanResult {
   product: OFFProduct;
-  // Null when there's no processing group, see services/scoring.ts.
+  // Null when something the score needs isn't listed, see services/scoring.ts.
   score: TraceScore | null;
-  // Nutrition only. Set when there's no full score but there is enough nutrition.
+  // Set when only the processing group is missing.
   partial: PartialScore | null;
 }
 
@@ -107,8 +107,8 @@ export function useScan() {
         nutriments: found.nutriments ?? {},
       };
       const pack = useDeviceData.getState().packIngredients[barcode];
-      const product = withPackIngredients(listed, pack);
-      const score = scoreIfKnown(product, "supermarket");
+      const product = withPackIngredients(withPlainMilk(listed), pack);
+      const score = scoreIfKnown(product);
       const result = { product, score, partial: score ? null : partialScore(product) };
       // Failing to keep the history shouldn't hide the result.
       await storeRow(foodItemFrom(result, barcode), 1, false).catch((e) => {

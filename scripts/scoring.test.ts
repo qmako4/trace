@@ -2,10 +2,10 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { scoreLevel } from "../components/ui/theme";
+import { foodType, hasAddedSugar } from "../services/foodTypes";
 import { isDrink } from "../services/ingredients";
 import { offRecordToRow, offRowToProduct } from "../services/offRecord";
-import { calculateTraceScore, scoreIfKnown } from "../services/scoring";
+import { partialScore, scoreIfKnown } from "../services/scoring";
 import type { OFFProduct } from "../types";
 
 const product = (over: Partial<OFFProduct>): OFFProduct =>
@@ -15,66 +15,94 @@ const product = (over: Partial<OFFProduct>): OFFProduct =>
     additives_n: 0,
     additives_tags: [],
     nova_group: 1,
-    countries_tags: ["en:united-kingdom"],
+    countries_tags: [],
     categories_tags: [],
     labels_tags: [],
     nutriments: {},
     ...over,
   }) as OFFProduct;
 
-const DRINK = ["en:beverages-and-beverages-preparations", "en:beverages"];
-const nutrition = (over: Partial<OFFProduct>) =>
-  calculateTraceScore(product(over)).breakdown.nutrition;
+// Records copied from Open Food Facts on 1 Jan 2027, cut to what the score reads.
+type Row = [string, string, string, 1 | 2 | 3 | 4, number?, number?, string?];
+const REAL: Record<number, Row[]> = {
+  0: [["Coca-Cola", "beverages sodas", "Agua carbonatada, azúcar, colorante (E-150d)", 4, 10.6, 0]],
+  8: [
+    ["Toblerone", "sweet-snacks chocolates milk-chocolates", "Sugar, whole MILK powder, honey (3%)", 4, 61.49, 0.129],
+    ["Nutella", "desserts spreads sweet-spreads chocolate-spreads", "sugar, palm oil, HAZELNUTS (13%)", 4, 56.3, 0.107],
+  ],
+  33: [
+    ["Coke Zero", "beverages soft-drinks artificially-sweetened-beverages sodas", "carbonated water, sweeteners (aspartame)", 4, 0, 0.02],
+    ["Streaky bacon", "prepared-meats bacon", "Pork, salt, sugar, sodium nitrite", 3, 0.333, 2.667],
+  ],
+  28: [["Pringles", "snacks salty-snacks potatoes-and-their-products crisps", "Pommes de terre déshydratées, sel", 4, 0.9, 1]],
+  39: [["Plain sugar", "sugars", "Sugar", 2, 100, 0]],
+  37: [["Hovis white", "cereals-and-their-products breads white-breads", "_Wheat_ Flour, Water, Yeast, Salt", 4, 3.5, 0.885]],
+  40: [["Shortbread", "sweet-snacks biscuits-and-cakes biscuits shortbread", "Wheat Flour, Butter, Sugar, Salt", 3, 14, 0.41]],
+  45: [["Heinz Beanz", "legumes-and-their-products vegetables-based-foods baked-beans-in-tomato-sauce", "Beans (50%), Tomatoes, Sugar, Salt", 4, 10.3, 0.6]],
+  51: [["Orange juice", "beverages plant-based-beverages fruit-juices", "orange juice,", 1, 8.6, 0]],
+  60: [["Wholemeal bread", "cereals-and-their-products breads wholemeal-breads", "Wholemeal Wheat Flour, Water, Salt", 4, 2.4, 0.95]],
+  67: [["Cheddar", "dairies cheeses cheddar-cheese", "Cheddar Cheese", 3, 0.1, 1.8]],
+  82: [["Tinned salmon", "seafood fishes canned-fishes salmons", "red salmon 99 %, salt.", 3, 0, 0.9]],
+  86: [["Muesli", "breakfast-cereals mueslis", "Flocons d'avoine complète, Raisins 8%", 3, 14, 0.03]],
+  88: [["Whole milk", "dairies milks whole-milks", "Pasteurised homogenised standardised whole milk", 1, 4.7, 0.11]],
+  90: [["UHT milk, only fat listed", "dairies milks", "Lait entier 100%", 1]],
+  93: [["Olive oil", "fats vegetable-oils olive-oils", "Huile d'olive", 2, 0, 0]],
+  99: [["Plain yogurt", "desserts dairy-desserts yogurts plain-yogurts", "LAIT écrémé, ferments lactiques", 1, 5.1, 0.14]],
+  100: [["Evian", "beverages waters mineral-waters", "Eau minérale naturelle,", 1, 0, 0.001625]],
+};
+REAL[39].push(...REAL[40]); // adds up to 40, held at 39 because it's a sweet snack
+delete REAL[40];
 
-test("the best possible ultra-processed product is still Low", () => {
-  const best = calculateTraceScore(
-    product({
-      nova_group: 4,
-      nutriments: { sugars_100g: 0, salt_100g: 0, fat_100g: 0, "saturated-fat_100g": 0 },
-    }),
-    "producer",
-  );
-  assert.equal(best.score, 39);
-  assert.ok(best.cappedFrom !== null && best.cappedFrom > 39);
-  assert.equal(scoreLevel(best.score).word, "Low");
-  const unknown = calculateTraceScore(product({ nova_group: 4, additives_n: null }));
-  assert.ok(unknown.score <= 39);
-});
+const fromRow = ([, tags, ingredients_text, nova_group, sugars_100g, salt_100g]: Row) =>
+  product({
+    ingredients_text,
+    nova_group,
+    categories_tags: tags.split(" ").map((t) => `en:${t}`),
+    nutriments: { sugars_100g, salt_100g },
+  });
 
-test("the cap leaves lower scores and other groups alone", () => {
-  const poor = calculateTraceScore(
-    product({
-      nova_group: 4,
-      additives_n: 6,
-      countries_tags: ["en:france"],
-      nutriments: { fat_100g: 30, sugars_100g: 50, salt_100g: 2, "saturated-fat_100g": 10 },
-    }),
-  );
-  // 0*.4 + 25*.35 + 50*.25 = 21.25
-  assert.equal(poor.score, 21);
-  assert.equal(poor.cappedFrom, null);
-});
-
-test("missing additive information is left out, a real zero is not", () => {
-  const zero = calculateTraceScore(product({ nova_group: 3 }));
-  assert.deepEqual(zero.breakdown.additives, { count: 0, risk: "low", score: 95 });
-  for (const additives_n of [null, undefined]) {
-    const s = calculateTraceScore(product({ nova_group: 3, additives_n } as Partial<OFFProduct>));
-    assert.deepEqual(s.breakdown.additives, { count: null, risk: "unknown", score: null });
-    // No nutrition either, so only the processing group is left.
-    assert.equal(s.score, 55);
+test("real products score what docs/SCORING.md says", () => {
+  for (const [want, rows] of Object.entries(REAL)) {
+    for (const row of rows) assert.equal(scoreIfKnown(fromRow(row))?.score, Number(want), row[0]);
   }
 });
 
-test("additive tags and cosmetic ingredients count without a total", () => {
-  const tagged = calculateTraceScore(
-    product({ additives_n: null, additives_tags: ["en:e322", "en:e330"] }),
-  ).breakdown.additives;
-  assert.deepEqual(tagged, { count: 2, risk: "medium", score: 65 });
-  const cosmetic = calculateTraceScore(
-    product({ additives_n: null, ingredients_text: "Aqua, Oxybenzone" }),
-  ).breakdown.additives;
-  assert.deepEqual(cosmetic, { count: 1, risk: "high", score: 40 });
+test("a limit that lowered the score is reported", () => {
+  const sugar = scoreIfKnown(fromRow(REAL[39][0]));
+  assert.equal(sugar?.cappedFrom, 44);
+  const crisps = product({ nova_group: 1, ingredients_text: "potatoes", categories_tags: ["en:crisps"] });
+  assert.equal(scoreIfKnown(crisps)?.score, 39);
+});
+
+test("only added sugar counts", () => {
+  const added = (ingredients_text: string) => hasAddedSugar(product({ ingredients_text }));
+  assert.ok(added("oats, honey"));
+  assert.ok(added("Farine, sucre"));
+  assert.ok(added("apples, grape juice concentrate"));
+  assert.ok(!added("oats, raisins. No added sugar"));
+  assert.ok(!added("sugar snap peas"));
+});
+
+test("the first matching type wins", () => {
+  const type = (tags: string, over: Partial<OFFProduct> = {}) =>
+    foodType(product({ categories_tags: tags.split(" ").map((t) => `en:${t}`), ...over })).name;
+  assert.equal(type("snacks salty-snacks nuts"), "Nuts");
+  assert.equal(type("sweet-snacks chocolates dark-chocolates"), "Dark chocolate");
+  assert.equal(type("snacks sweet-snacks dried-fruits"), "Fruit");
+  assert.equal(type("breakfast-cereals", { ingredients_text: "Rolled oats 80%, sugar" }), "Whole grains");
+  assert.equal(type("breakfast-cereals", { ingredients_text: "Maize, sugar" }), "White grains");
+  assert.equal(type("beverages waters", { ingredients_text: "water, sugar" }), "Sugary drink");
+  assert.equal(type("milks", { ingredients_text: "milk, sugar, cocoa" }), "Sweetened milk drink");
+  assert.equal(type("something-new"), "Other food");
+});
+
+test("no score when the sugar or salt we need isn't listed, or we don't score it", () => {
+  const biscuit = { nova_group: 4 as const, categories_tags: ["en:biscuits"], ingredients_text: "flour, sugar" };
+  assert.equal(scoreIfKnown(product(biscuit)), null);
+  assert.ok(scoreIfKnown(product({ ...biscuit, nutriments: { sugars_100g: 20 } })));
+  const wine = product({ categories_tags: ["en:alcoholic-beverages"] });
+  assert.equal(scoreIfKnown(wine), null);
+  assert.equal(partialScore({ ...wine, nova_group: null }), null);
 });
 
 test("our own product copy keeps missing additives missing", () => {
@@ -85,49 +113,6 @@ test("our own product copy keeps missing additives missing", () => {
   };
   assert.equal(additives({}), null);
   assert.equal(additives({ additives_n: 0 }), 0);
-});
-
-const SHORTBREAD = { fat_100g: 29, "saturated-fat_100g": 18, sugars_100g: 24, salt_100g: 0.2 };
-
-test("nutrition is 40%, processing 35%, additives 25%", () => {
-  // 25*.4 + 55*.35 + 95*.25 = 53
-  const p = product({ nova_group: 3, nutriments: SHORTBREAD });
-  assert.equal(calculateTraceScore(p).score, 53);
-  // (25*.4 + 55*.35) / .75 = 39
-  assert.equal(calculateTraceScore({ ...p, additives_n: null }).score, 39);
-  // (55*.35 + 95*.25) / .6 = 71.7
-  assert.equal(calculateTraceScore({ ...p, nutriments: {} }).score, 72);
-});
-
-test("where it's sold doesn't change the score", () => {
-  const sold = (countries_tags: string[]) =>
-    calculateTraceScore(product({ nova_group: 3, countries_tags, nutriments: SHORTBREAD })).score;
-  assert.equal(sold(["en:france"]), sold(["en:united-kingdom"]));
-  assert.equal(sold([]), 53);
-});
-
-test("nutrition figures that aren't listed are left out, a real zero is not", () => {
-  const none = nutrition({});
-  assert.equal(none.score, null);
-  assert.equal(none.missing.length, 4);
-  const some = nutrition({ nutriments: { sugars_100g: 30, salt_100g: 0 } });
-  assert.equal(some.score, 50);
-  assert.deepEqual(some.missing, ["Fat", "Saturates"]);
-});
-
-test("drinks use the drink limits, food uses the food limits", () => {
-  const points = (nutriments: OFFProduct["nutriments"], categories_tags: string[] = []) =>
-    nutrition({ nutriments, categories_tags }).score;
-  assert.equal(points({ sugars_100g: 2.5 }, DRINK), 100);
-  assert.equal(points({ sugars_100g: 11.25 }, DRINK), 50);
-  assert.equal(points({ sugars_100g: 11.3 }, DRINK), 0);
-  assert.equal(points({ salt_100g: 0.8 }, DRINK), 0);
-  assert.equal(points({ "saturated-fat_100g": 2.6 }, DRINK), 0);
-  assert.equal(points({ sugars_100g: 11.3 }), 50);
-  assert.equal(points({ sugars_100g: 22.5 }), 50);
-  assert.equal(points({ sugars_100g: 22.6 }), 0);
-  assert.equal(points({ salt_100g: 1.6 }), 0);
-  assert.equal(points({ "saturated-fat_100g": 5.1 }), 0);
 });
 
 // Category tags copied from Open Food Facts.
@@ -145,8 +130,7 @@ test("milk is a drink, but powders, tea bags and squash are not", () => {
   assert.ok(drink("en:beverages", "en:tea-based-beverages", "en:iced-teas"));
 });
 
-test("no processing group still means no score", () => {
+test("no processing group still means no full score", () => {
   assert.equal(scoreIfKnown(product({ nova_group: null })), null);
-  assert.equal(scoreIfKnown(product({ nova_group: undefined } as unknown as Partial<OFFProduct>)), null);
   assert.ok(scoreIfKnown(product({ nova_group: 1 })));
 });

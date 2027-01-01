@@ -6,7 +6,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { AmountSheet } from "@/components/food/AmountSheet";
 import { OffAttribution } from "@/components/scan/OffAttribution";
-import { ScoreCard } from "@/components/scan/ScoreCard";
+import { ScoreCard, type ScoreGap } from "@/components/scan/ScoreCard";
 import { Icon } from "@/components/ui/Icon";
 import {
   cardStyle,
@@ -30,6 +30,7 @@ import {
   type FlagHit,
   type NutrientLevel,
 } from "@/services/ingredients";
+import { isScored } from "@/services/foodTypes";
 import { ProductNotFoundError } from "@/services/openFoodFacts";
 import { useDeviceData } from "@/store/deviceData";
 
@@ -117,6 +118,13 @@ function Result({
   const saved = isSaved(barcode);
   const ingredients = parseIngredients(product.ingredients_text);
   const unit = isDrink(product) ? "ml" : "g";
+  const gap: ScoreGap | null = score
+    ? null
+    : !isScored(product)
+      ? "not_scored"
+      : product.nova_group === null
+        ? "processing"
+        : "figures";
   const addIngredients = () =>
     router.push({ pathname: "/add-ingredients", params: { barcode, name } });
 
@@ -184,6 +192,7 @@ function Result({
           <ScoreCard
             score={score}
             partial={partial}
+            gap={gap}
             fromPack={!!product.from_pack}
             onAddIngredients={addIngredients}
           />
