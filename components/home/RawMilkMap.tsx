@@ -1,52 +1,106 @@
-// Outline map of the UK with every farm on the FSA raw milk list. Drawn
-// as SVG so it needs no map provider and works in Expo Go.
+// Map of every farm on the FSA raw milk list. Pinch, drag or use the
+// buttons to move around. Uses Apple Maps on iPhone, so it needs no key and
+// works in Expo Go.
 
-import { memo, useState } from "react";
-import { Pressable, View, type GestureResponderEvent } from "react-native";
-import Svg, { Circle, G, Path } from "react-native-svg";
-import { Chip, Txt } from "@/components/ui/kit";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { View } from "react-native";
+import MapView, { Marker } from "react-native-maps";
+import { MilkBottle } from "@/components/map/MilkBottle";
+import { Chip, RoundButton, Txt } from "@/components/ui/kit";
 import { C } from "@/components/ui/theme";
-import { IRELAND_PATH, project, UK_PATH } from "@/data/uk-outline";
-import { RAW_MILK_FARMS, type RawMilkFarm } from "@/services/rawMilk";
+import {
+  groupFarms,
+  regionAround,
+  spreadSamePlace,
+  zoomStep,
+  type FarmGroup,
+  type MapRegion,
+} from "@/services/mapGroups";
+import { farmsByDistance, RAW_MILK_FARMS, type RawMilkFarm } from "@/services/rawMilk";
 
-const HEIGHT = 380;
+const HEIGHT = 420;
 const DESIGN_WIDTH = 342;
-const TAP_RADIUS = 34;
+const FARMS = spreadSamePlace(RAW_MILK_FARMS);
+const ALL_UK: MapRegion = {
+  latitude: 52.7,
+  longitude: -2.55,
+  latitudeDelta: 6.4,
+  longitudeDelta: 10.4,
+};
+const WIDE = 7; // degrees across, from which the map counts as showing the UK
+const MAX_DELTA = 30;
+const MIN_DELTA = 0.004;
 
-const POINTS = RAW_MILK_FARMS.map((farm) => ({ farm, ...project(farm.lat, farm.lng) }));
+interface Place {
+  lat: number;
+  lng: number;
+}
+
+// Where the map should go. A new object moves the map, even to the same place.
+export type MapFocus = { to: "uk" } | { to: "near" } | { to: "farm"; farm: RawMilkFarm };
 
 interface RawMilkMapProps {
-  near: boolean;
-  you: { lat: number; lng: number } | null;
+  focus: MapFocus;
+  you: Place | null;
   selected: RawMilkFarm | null;
   onSelect: (farm: RawMilkFarm) => void;
   onAll: () => void;
   onNear: () => void;
 }
 
-export function RawMilkMap({ near, you, selected, onSelect, onAll, onNear }: RawMilkMapProps) {
+function regionFor(focus: MapFocus, you: Place | null): MapRegion {
+  if (focus.to === "farm") return regionAround([focus.farm], 0.12);
+  if (focus.to === "near" && you) {
+    const closest = farmsByDistance(you.lat, you.lng).slice(0, 5);
+    // Mirror each farm around you, which keeps you in the middle.
+    const around = closest.flatMap(({ farm: f }) => [
+      f,
+      { lat: 2 * you.lat - f.lat, lng: 2 * you.lng - f.lng },
+    ]);
+    return regionAround([you, ...around], 0.12);
+  }
+  return ALL_UK;
+}
+
+export function RawMilkMap({ focus, you, selected, onSelect, onAll, onNear }: RawMilkMapProps) {
+  const map = useRef<MapView>(null);
   const [width, setWidth] = useState(DESIGN_WIDTH);
-  const me = you ? project(you.lat, you.lng) : null;
-  const zoomed = near && me !== null;
+  const [region, setRegion] = useState<MapRegion>(() => regionFor(focus, you));
+  const [start] = useState(region);
+  const target = useRef(region); // where the map is heading, for quick repeat taps
 
-  const k = zoomed ? 3.4 : 0.74;
-  const tx = zoomed ? width / 2 - me.x * k : -6 * k + (width - DESIGN_WIDTH) / 2;
-  const ty = zoomed ? HEIGHT / 2 - me.y * k : -16 * k;
-  const pick = selected ? project(selected.lat, selected.lng) : null;
+  const zoom = zoomStep(region, width);
+  const groups = useMemo(() => groupFarms(FARMS, zoom), [zoom]);
+  const wide = region.longitudeDelta > WIDE;
+  const nearYou =
+    !wide &&
+    you !== null &&
+    Math.abs(you.lat - region.latitude) < region.latitudeDelta / 4 &&
+    Math.abs(you.lng - region.longitude) < region.longitudeDelta / 4;
 
-  function onTap(e: GestureResponderEvent) {
-    const x = (e.nativeEvent.locationX - tx) / k;
-    const y = (e.nativeEvent.locationY - ty) / k;
-    let best: RawMilkFarm | null = null;
-    let bestDistance = TAP_RADIUS / k;
-    for (const p of POINTS) {
-      const d = Math.hypot(p.x - x, p.y - y);
-      if (d < bestDistance) {
-        bestDistance = d;
-        best = p.farm;
-      }
-    }
-    if (best) onSelect(best);
+  function go(next: MapRegion) {
+    target.current = next;
+    map.current?.animateToRegion(next, 400);
+  }
+
+  useEffect(() => {
+    go(regionFor(focus, you));
+  }, [focus, you]);
+
+  function zoomBy(factor: number) {
+    const { latitude, longitude, latitudeDelta, longitudeDelta } = target.current;
+    const f = Math.min(Math.max(factor, MIN_DELTA / longitudeDelta), MAX_DELTA / longitudeDelta);
+    go({
+      latitude,
+      longitude,
+      latitudeDelta: latitudeDelta * f,
+      longitudeDelta: longitudeDelta * f,
+    });
+  }
+
+  function onPin(group: FarmGroup) {
+    if (group.farms.length > 1) go(regionAround(group.farms));
+    else onSelect(group.farms[0]);
   }
 
   return (
@@ -54,70 +108,107 @@ export function RawMilkMap({ near, you, selected, onSelect, onAll, onNear }: Raw
       style={{ height: HEIGHT, backgroundColor: C.mist, overflow: "hidden" }}
       onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
     >
-      <Pressable
-        onPress={onTap}
-        accessibilityRole="image"
-        accessibilityLabel={`Map of ${RAW_MILK_FARMS.length} farms in the UK registered to sell raw milk. The closest ones are listed below.`}
-        style={{ width: "100%", height: HEIGHT }}
+      <MapView
+        ref={map}
+        style={{ flex: 1 }}
+        initialRegion={start}
+        onRegionChangeComplete={(r) => {
+          target.current = r;
+          setRegion(r);
+        }}
+        rotateEnabled={false}
+        pitchEnabled={false}
+        showsCompass={false}
+        toolbarEnabled={false}
+        accessibilityLabel={`Map of ${FARMS.length} farms in the UK registered to sell raw milk. The closest ones are listed below.`}
       >
-        <Svg width={width} height={HEIGHT} pointerEvents="none">
-          <G transform={`translate(${tx} ${ty}) scale(${k})`}>
-            <Land coast={1 / k} />
-            <Pins r={(zoomed ? 6.5 : 3.25) / k} />
-            {me ? (
-              <>
-                <Circle cx={me.x} cy={me.y} r={7.5 / k} fill={C.text} />
-                <Circle cx={me.x} cy={me.y} r={3.5 / k} fill={C.white} />
-              </>
-            ) : null}
-            {pick ? (
-              <>
-                <Circle cx={pick.x} cy={pick.y} r={(zoomed ? 15 : 11) / k} fill={C.deep} />
-                <Circle cx={pick.x} cy={pick.y} r={(zoomed ? 11 : 7.5) / k} fill={C.deepFill} />
-              </>
-            ) : null}
-          </G>
-        </Svg>
-      </Pressable>
+        {groups.map((g) => {
+          const on = g.farms.some((f) => f.id === selected?.id);
+          const count = g.farms.length;
+          return (
+            <Marker
+              // The look of a marker is fixed once drawn, so redraw on change.
+              key={`${g.key}-${on ? "on" : "off"}`}
+              coordinate={{ latitude: g.lat, longitude: g.lng }}
+              anchor={{ x: 0.5, y: 0.5 }}
+              onPress={() => onPin(g)}
+              zIndex={on ? 2 : 1}
+              tracksViewChanges={false}
+              accessibilityLabel={
+                count > 1
+                  ? `${count} farms close together. Zoom in`
+                  : `${g.farms[0].name}, sells raw milk`
+              }
+            >
+              <MilkBottle selected={on} count={count} />
+            </Marker>
+          );
+        })}
+        {you ? (
+          <Marker
+            key={`you-${you.lat},${you.lng}`}
+            coordinate={{ latitude: you.lat, longitude: you.lng }}
+            anchor={{ x: 0.5, y: 0.5 }}
+            tracksViewChanges={false}
+            accessibilityLabel="Your area"
+          >
+            <YouDot />
+          </Marker>
+        ) : null}
+      </MapView>
       <View style={{ position: "absolute", right: 12, top: 12, gap: 8 }}>
-        <Chip label="All UK" on={!zoomed} onPress={onAll} />
-        <Chip label="Near me" on={zoomed} onPress={onNear} />
+        <Chip label="All UK" on={wide} onPress={onAll} />
+        <Chip label="Near me" on={nearYou} onPress={onNear} />
       </View>
-      {zoomed ? null : (
+      <View style={{ position: "absolute", right: 12, bottom: 12, gap: 8 }}>
+        <RoundButton
+          icon="plus"
+          label="Zoom in"
+          size={44}
+          bg={C.white}
+          onPress={() => zoomBy(0.5)}
+        />
+        <RoundButton
+          icon="minus"
+          label="Zoom out"
+          size={44}
+          bg={C.white}
+          onPress={() => zoomBy(2)}
+        />
+      </View>
+      {wide ? (
         <View
           pointerEvents="none"
-          style={{ position: "absolute", left: 12, top: 14, width: 96 }}
+          style={{
+            position: "absolute",
+            left: 12,
+            top: 12,
+            paddingHorizontal: 12,
+            paddingVertical: 6,
+            borderRadius: 999,
+            backgroundColor: C.white,
+          }}
         >
-          <Txt size={13} weight={600} color="#55555a" maxFontSizeMultiplier={1.5}>
+          <Txt size={13} weight={600} maxFontSizeMultiplier={1.5}>
             Not sold in Scotland
           </Txt>
         </View>
-      )}
+      ) : null}
     </View>
   );
 }
 
-const Land = memo(function Land({ coast }: { coast: number }) {
+function YouDot() {
   return (
-    <>
-      <Path d={IRELAND_PATH} fill="#eff2f3" />
-      <Path
-        d={UK_PATH}
-        fill={C.white}
-        stroke="#cfd8dc"
-        strokeWidth={coast}
-        strokeLinejoin="round"
-      />
-    </>
+    <View
+      style={{
+        width: 20,
+        height: 20,
+        borderRadius: 10,
+        borderWidth: 5,
+        borderColor: C.text,
+        backgroundColor: C.white,
+      }}
+    />
   );
-});
-
-const Pins = memo(function Pins({ r }: { r: number }) {
-  return (
-    <>
-      {POINTS.map((p) => (
-        <Circle key={p.farm.id} cx={p.x} cy={p.y} r={r} fill="#3f9a35" />
-      ))}
-    </>
-  );
-});
+}

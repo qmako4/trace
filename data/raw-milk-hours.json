@@ -1,0 +1,6 @@
+{
+  "_meta": {
+    "note": "Opening times published by each farm, with the page they came from. Farms not listed here have no times we could confirm. Keys are ids in raw-milk-farms.json."
+  },
+  "farms": {}
+}

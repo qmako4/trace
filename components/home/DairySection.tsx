@@ -1,5 +1,7 @@
 import { useMemo, useState } from "react";
 import { View } from "react-native";
+import { DirectionsButtons } from "@/components/map/DirectionsButtons";
+import { FarmHours } from "@/components/map/FarmHours";
 import { AreaPill, AreaSheet, LOCATION_PROBLEM } from "@/components/ui/AreaPicker";
 import { Icon } from "@/components/ui/Icon";
 import { cardStyle, Heading, Note, PillButton, Press, Txt } from "@/components/ui/kit";
@@ -15,13 +17,13 @@ import {
   type RawMilkFarm,
 } from "@/services/rawMilk";
 import { useLocation } from "@/store/location";
-import { RawMilkMap } from "./RawMilkMap";
+import { RawMilkMap, type MapFocus } from "./RawMilkMap";
 
 export function DairySection({ scrollToTop }: { scrollToTop: () => void }) {
   const lat = useLocation((s) => s.lat);
   const lng = useLocation((s) => s.lng);
   const { locating, locate } = useLocateMe();
-  const [near, setNear] = useState(false);
+  const [focus, setFocus] = useState<MapFocus>({ to: "uk" });
   const [pick, setPick] = useState<{ farm: RawMilkFarm; area: string } | null>(null);
   const [sheet, setSheet] = useState<{ open: boolean; note: string | null }>({
     open: false,
@@ -46,7 +48,7 @@ export function DairySection({ scrollToTop }: { scrollToTop: () => void }) {
       }
     }
     setPicked(null);
-    setNear(true);
+    setFocus({ to: "near" });
   }
 
   return (
@@ -67,11 +69,11 @@ export function DairySection({ scrollToTop }: { scrollToTop: () => void }) {
 
       <View style={[cardStyle, { marginTop: 12, overflow: "hidden" }]}>
         <RawMilkMap
-          near={near}
+          focus={focus}
           you={you}
           selected={farm}
           onSelect={setPicked}
-          onAll={() => setNear(false)}
+          onAll={() => setFocus({ to: "uk" })}
           onNear={showNearMe}
         />
         <View style={{ paddingVertical: 16, paddingHorizontal: 18 }}>
@@ -79,7 +81,9 @@ export function DairySection({ scrollToTop }: { scrollToTop: () => void }) {
             <FarmDetails farm={farm} you={you} />
           ) : (
             <Txt size={15} color={C.muted}>
-              {locating ? "Finding you…" : "Tap a pin to see the farm."}
+              {locating
+                ? "Finding you…"
+                : "Tap a milk bottle to see the farm. A number means several farms close together."}
             </Txt>
           )}
         </View>
@@ -96,6 +100,7 @@ export function DairySection({ scrollToTop }: { scrollToTop: () => void }) {
               key={f.id}
               onPress={() => {
                 setPicked(f);
+                setFocus({ to: "farm", farm: f });
                 scrollToTop();
               }}
               accessibilityState={{ selected: on }}
@@ -120,7 +125,12 @@ export function DairySection({ scrollToTop }: { scrollToTop: () => void }) {
                   justifyContent: "center",
                 }}
               >
-                <Txt size={15} weight={600} color={on ? C.white : C.text} maxFontSizeMultiplier={1.4}>
+                <Txt
+                  size={15}
+                  weight={600}
+                  color={on ? C.white : C.text}
+                  maxFontSizeMultiplier={1.4}
+                >
                   {i + 1}
                 </Txt>
               </View>
@@ -168,7 +178,7 @@ export function DairySection({ scrollToTop }: { scrollToTop: () => void }) {
         onClose={() => setSheet({ open: false, note: null })}
         onChosen={() => {
           setPicked(null);
-          setNear(true);
+          setFocus({ to: "near" });
         }}
       />
     </View>
@@ -204,6 +214,8 @@ function FarmDetails({
           : "Choose your area to see how far it is"}
       </Txt>
       <Txt size={14}>FSA hygiene check: {hygiene}</Txt>
+      <FarmHours farmId={farm.id} />
+      <DirectionsButtons to={`${farm.address}, ${farm.postcode}`} />
     </View>
   );
 }

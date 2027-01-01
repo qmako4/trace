@@ -3,6 +3,7 @@
 // data/raw-milk-farms.json. Selling it is not allowed in Scotland.
 
 import data from "@/data/raw-milk-farms.json";
+import hours from "@/data/raw-milk-hours.json";
 
 export interface RawMilkFarm {
   id: string;
@@ -19,6 +20,19 @@ export interface RawMilkFarm {
 export const RAW_MILK_FARMS: RawMilkFarm[] = data.farms;
 export const RAW_MILK_LIST_DATE = data._meta.list_date;
 export const OGL_CREDIT = data._meta.licence;
+
+export interface FarmHours {
+  what: string; // what the times are for, such as "Farm shop"
+  lines: string[];
+  source: string;
+  checked: string;
+}
+
+const HOURS: Record<string, FarmHours | undefined> = hours.farms;
+
+export function farmHours(id: string): FarmHours | null {
+  return HOURS[id] ?? null;
+}
 
 export function milesBetween(lat1: number, lng1: number, lat2: number, lng2: number): number {
   const rad = (d: number) => (d * Math.PI) / 180;
@@ -44,7 +58,8 @@ export function farmsByDistance(
   lat: number,
   lng: number,
 ): Array<{ farm: RawMilkFarm; miles: number }> {
-  return RAW_MILK_FARMS.map((farm) => ({ farm, miles: milesBetween(lat, lng, farm.lat, farm.lng) })).sort(
-    (a, b) => a.miles - b.miles,
-  );
+  return RAW_MILK_FARMS.map((farm) => ({
+    farm,
+    miles: milesBetween(lat, lng, farm.lat, farm.lng),
+  })).sort((a, b) => a.miles - b.miles);
 }
