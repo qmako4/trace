@@ -68,6 +68,9 @@ export interface ScanHistoryRow {
   product_name: string | null;
   brand: string | null;
   score: number | null;
+  // Nutrition-only score, when there's no full one. Kept on the phone only:
+  // the scan_history table has no column for it.
+  partial_score?: number | null;
   nova_classification: number | null;
   product_image_url: string | null;
   scored_at: string;

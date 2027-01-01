@@ -68,6 +68,7 @@ export default function Scans() {
             brand={item.brand}
             imageUrl={item.product_image_url}
             score={item.score}
+            partialScore={item.partial_score}
             onPress={() => open(item.barcode)}
           />
         )}

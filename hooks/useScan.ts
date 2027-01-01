@@ -1,17 +1,20 @@
 import { useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getProductByBarcode } from "@/services/openFoodFacts";
-import { scoreIfKnown } from "@/services/scoring";
+import { withPackIngredients } from "@/services/packIngredients";
+import { partialScore, scoreIfKnown } from "@/services/scoring";
 import { supabase } from "@/services/supabase";
 import { isDemoMode } from "@/services/demoMode";
 import { useAuth } from "@/store/auth";
 import { useDeviceData } from "@/store/deviceData";
-import type { OFFProduct, ScanHistoryRow, TraceScore } from "@/types";
+import type { OFFProduct, PartialScore, ScanHistoryRow, TraceScore } from "@/types";
 
 export interface ScanResult {
   product: OFFProduct;
   // Null when there's no processing group, see services/scoring.ts.
   score: TraceScore | null;
+  // Nutrition only. Set when there's no full score but there is enough nutrition.
+  partial: PartialScore | null;
 }
 
 // The part of a history row that describes the food itself.
@@ -21,6 +24,7 @@ export type FoodItem = Pick<
   | "product_name"
   | "brand"
   | "score"
+  | "partial_score"
   | "nova_classification"
   | "product_image_url"
   | "kcal"
@@ -29,7 +33,7 @@ export type FoodItem = Pick<
   | "fat_g"
 >;
 
-export function foodItemFrom({ product, score }: ScanResult, barcode: string): FoodItem {
+export function foodItemFrom({ product, score, partial }: ScanResult, barcode: string): FoodItem {
   const n = product.nutriments;
   const kcal = n["energy-kcal_100g"];
   return {
@@ -37,6 +41,7 @@ export function foodItemFrom({ product, score }: ScanResult, barcode: string): F
     product_name: product.product_name || null,
     brand: product.brands || null,
     score: score?.score ?? null,
+    partial_score: partial?.score ?? null,
     nova_classification: product.nova_group ?? null,
     product_image_url: product.image_front_url ?? product.image_url ?? null,
     kcal: typeof kcal === "number" ? Math.round(kcal) : null,
@@ -78,7 +83,9 @@ async function storeRow(food: FoodItem, portions: number, logged: boolean): Prom
   };
   const userId = useAuth.getState().user?.id;
   if (isDemoMode || !userId) {
-    useDeviceData.getState().addRow(localRow(item, portions, logged));
+    useDeviceData.getState().addRow(
+      localRow({ ...item, partial_score: food.partial_score ?? null }, portions, logged),
+    );
     return;
   }
   const { error } = await supabase
@@ -94,13 +101,15 @@ export function useScan() {
     mutationFn: async ({ barcode }) => {
       const found = await getProductByBarcode(barcode);
       // The live API leaves out fields it has no value for.
-      const product: OFFProduct = {
+      const listed: OFFProduct = {
         ...found,
         nova_group: found.nova_group ?? null,
         nutriments: found.nutriments ?? {},
       };
+      const pack = useDeviceData.getState().packIngredients[barcode];
+      const product = withPackIngredients(listed, pack);
       const score = scoreIfKnown(product, "supermarket");
-      const result = { product, score };
+      const result = { product, score, partial: score ? null : partialScore(product) };
       // Failing to keep the history shouldn't hide the result.
       await storeRow(foodItemFrom(result, barcode), 1, false).catch((e) => {
         if (__DEV__) console.warn("[Trace] couldn't store scan:", e);

@@ -64,6 +64,7 @@ export default function RootLayout() {
             {/* Pushed, not modal: iOS cannot open the account sheet on top of a modal screen. */}
             <Stack.Screen name="scan-result" />
             <Stack.Screen name="scans" />
+            <Stack.Screen name="add-ingredients" />
             {/* Not modal either: switching it to Product can open a scan result. */}
             <Stack.Screen name="photo-scan" options={{ animation: "slide_from_bottom" }} />
             <Stack.Screen name="air-quality" options={{ presentation: "modal" }} />

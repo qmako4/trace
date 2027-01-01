@@ -289,20 +289,27 @@ export function SampleTag() {
   );
 }
 
-export function ScoreDot({ score }: { score: number | null }) {
+interface ScoreValue {
+  score: number | null;
+  partial?: number | null; // nutrition only, shown when there's no full score
+}
+
+export function ScoreDot({ score, partial }: ScoreValue) {
+  const value = score ?? partial ?? null;
   return (
     <View
       style={{
         width: 9,
         height: 9,
         borderRadius: 5,
-        backgroundColor: score === null ? "#c7c7cc" : scoreLevel(score).color,
+        backgroundColor: value === null ? "#c7c7cc" : scoreLevel(value).color,
       }}
     />
   );
 }
 
-export function scoreText(score: number | null): string {
+export function scoreText(score: number | null, partial?: number | null): string {
+  if (score === null && partial != null) return `${partial} partial`;
   return score === null ? "No score" : `${score} ${scoreLevel(score).word}`;
 }
 

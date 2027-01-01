@@ -20,8 +20,8 @@
 //   10% Nutrient density — sugar/salt/sat-fat/fibre/protein per 100g, or
 //        per 100ml for drinks, using the UK front-of-pack label limits.
 
-import type { OFFProduct, TraceScore } from "@/types";
-import { isDrink, LIMITS } from "./ingredients";
+import type { OFFProduct, PartialScore, TraceScore } from "@/types";
+import { isDrink, LIMITS, nutritionTiles } from "./ingredients";
 
 // Highest score an ultra-processed product can get: the top of "Low".
 export const ULTRA_PROCESSED_CAP = 39;
@@ -203,6 +203,24 @@ function explanationFor(score: TraceScore): string {
     parts.push(score.breakdown.certifications[0]);
   }
   return parts.join(" · ");
+}
+
+// Highest score a product can get on nutrition alone: the top of "OK". We
+// don't call something Good without knowing what's in it.
+export const PARTIAL_CAP = 59;
+const LEVEL_POINTS = { Low: 100, Medium: 50, High: 0 } as const;
+
+// Nutrition only, for products with no processing group: the average of the
+// UK front-of-pack levels for fat, saturates, sugars and salt. Null unless
+// all four are listed.
+export function partialScore(product: OFFProduct): PartialScore | null {
+  const parts: PartialScore["parts"] = [];
+  for (const { name, level } of nutritionTiles(product)) {
+    if (level === null) return null;
+    parts.push({ name, level, points: LEVEL_POINTS[level] });
+  }
+  const average = Math.round(parts.reduce((sum, p) => sum + p.points, 0) / parts.length);
+  return { score: Math.min(PARTIAL_CAP, average), parts, drink: isDrink(product) };
 }
 
 // Null when Open Food Facts has no processing group for the product. That

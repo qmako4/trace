@@ -3,16 +3,24 @@ import { Linking, View } from "react-native";
 import { Icon } from "@/components/ui/Icon";
 import { cardStyle, Heading, PillButton, Press, Sheet, Txt } from "@/components/ui/kit";
 import { C, SCORE_LEVELS, scoreLevel } from "@/components/ui/theme";
-import { ULTRA_PROCESSED_CAP } from "@/services/scoring";
-import type { TraceScore } from "@/types";
+import { PARTIAL_CAP, ULTRA_PROCESSED_CAP } from "@/services/scoring";
+import type { PartialScore, TraceScore } from "@/types";
 
-export function ScoreCard({ score }: { score: TraceScore | null }) {
+interface ScoreCardProps {
+  score: TraceScore | null;
+  partial: PartialScore | null;
+  fromPack: boolean; // the ingredients came from the person, not Open Food Facts
+  onAddIngredients: () => void;
+}
+
+export function ScoreCard({ score, partial, fromPack, onAddIngredients }: ScoreCardProps) {
   const [open, setOpen] = useState(false);
-  const level = score ? scoreLevel(score.score) : null;
+  const value = score?.score ?? partial?.score ?? null;
+  const level = value === null ? null : scoreLevel(value);
 
   return (
     <View style={[cardStyle, { marginTop: 14, paddingHorizontal: 18, paddingTop: 18, paddingBottom: 6 }]}>
-      {score && level ? (
+      {level ? (
         <>
           <View
             style={{
@@ -25,7 +33,7 @@ export function ScoreCard({ score }: { score: TraceScore | null }) {
           >
             <View accessible>
               <Txt size={14} color={C.muted}>
-                Ingredient score
+                {score ? "Ingredient score" : "Partial score · nutrition only"}
               </Txt>
               <View style={{ flexDirection: "row", alignItems: "baseline", gap: 4 }}>
                 <Txt
@@ -35,7 +43,7 @@ export function ScoreCard({ score }: { score: TraceScore | null }) {
                   tracking={-0.05}
                   maxFontSizeMultiplier={1.4}
                 >
-                  {score.score}
+                  {value}
                 </Txt>
                 <Txt color={C.muted}>/ 100</Txt>
               </View>
@@ -90,10 +98,34 @@ export function ScoreCard({ score }: { score: TraceScore | null }) {
             No score yet
           </Txt>
           <Txt size={15} color={C.muted}>
-            Open Food Facts doesn’t say how processed this product is, so we can’t score it fairly.
+            {fromPack
+              ? "The ingredients you added don’t show how processed this is, and there isn’t enough nutrition information for a partial score."
+              : "Open Food Facts doesn’t say how processed this is, and there isn’t enough nutrition information for a partial score."}
           </Txt>
         </View>
       )}
+      {!score && partial ? (
+        <Txt size={15} color={C.muted} style={{ marginTop: 14 }}>
+          {fromPack
+            ? "The ingredients you added don’t show how processed this is, so only nutrition counts."
+            : "We don’t know how processed this is, so only fat, saturates, sugars and salt count."}{" "}
+          It can’t score above {PARTIAL_CAP}.
+        </Txt>
+      ) : null}
+      {score && fromPack ? (
+        <Txt size={15} color={C.muted} style={{ marginTop: 14 }}>
+          Worked out from the ingredients you added. The processing group is our estimate.
+        </Txt>
+      ) : null}
+      {!score || fromPack ? (
+        <PillButton
+          label={fromPack ? "Edit the ingredients" : "Add the ingredients"}
+          onPress={onAddIngredients}
+          bg={fromPack ? C.fill : C.text}
+          color={fromPack ? C.text : C.white}
+          style={{ marginTop: 14 }}
+        />
+      ) : null}
       <Press
         onPress={() => setOpen(true)}
         style={{
@@ -112,7 +144,13 @@ export function ScoreCard({ score }: { score: TraceScore | null }) {
         </Txt>
         <Icon name="chevron-right" size={18} color={C.text} strokeWidth={2} />
       </Press>
-      <HowSheet visible={open} score={score} onClose={() => setOpen(false)} />
+      <HowSheet
+        visible={open}
+        score={score}
+        partial={partial}
+        fromPack={fromPack}
+        onClose={() => setOpen(false)}
+      />
     </View>
   );
 }
@@ -120,11 +158,13 @@ export function ScoreCard({ score }: { score: TraceScore | null }) {
 interface HowSheetProps {
   visible: boolean;
   score?: TraceScore | null;
+  partial?: PartialScore | null;
+  fromPack?: boolean;
   onClose: () => void;
 }
 
 // Mirrors the rules in services/scoring.ts.
-export function HowSheet({ visible, score, onClose }: HowSheetProps) {
+export function HowSheet({ visible, score, partial, fromPack, onClose }: HowSheetProps) {
   const b = score?.breakdown;
   // Without additive information the other parts are scaled up: 50, 10 and
   // 10 out of 70.
@@ -135,7 +175,7 @@ export function HowSheet({ visible, score, onClose }: HowSheetProps) {
     {
       name: "How processed it is",
       share: noAdditives ? "About 71%" : "Half the score",
-      mine: b ? `NOVA group ${b.nova.tier} of 4` : null,
+      mine: b ? `NOVA group ${b.nova.tier} of 4${fromPack ? ", our estimate" : ""}` : null,
       points: b?.nova.score,
     },
     {
@@ -173,6 +213,16 @@ export function HowSheet({ visible, score, onClose }: HowSheetProps) {
       <Txt color={C.muted} leading={1.5} style={{ marginTop: 8 }}>
         Trace gives each part points out of 100, then adds them up by how much each part counts.
       </Txt>
+      {partial ? (
+        <View style={{ marginTop: 14, borderRadius: 18, backgroundColor: C.fill, padding: 16 }}>
+          <Txt weight={600}>This one has a partial score</Txt>
+          <Txt size={15} leading={1.5} style={{ marginTop: 4 }}>
+            {partial.parts.map((p) => `${p.name}: ${p.level.toLowerCase()}, ${p.points}`).join(". ")}.
+            The score is the average, up to {PARTIAL_CAP}. The levels are the UK front-of-pack limits
+            per 100 {partial.drink ? "ml" : "g"}. A full score needs the parts below.
+          </Txt>
+        </View>
+      ) : null}
       <View style={{ marginTop: 10 }}>
         {parts.map((p) => (
           <View
@@ -208,6 +258,11 @@ export function HowSheet({ visible, score, onClose }: HowSheetProps) {
         always show as Low. If additive information is missing, we leave that part out and the
         others count for more. Ready-to-drink products use the UK label limits for drinks, and
         everything else uses the limits for food.
+      </Txt>
+      <Txt size={15} color={C.muted} leading={1.5} style={{ marginTop: 10 }}>
+        If we don’t know how processed a product is, it gets a partial score from nutrition only.
+        That can’t go above {PARTIAL_CAP}. If you add the ingredients from the pack, we estimate the
+        NOVA group from the rules Open Food Facts publishes.
       </Txt>
       <Txt size={15} color={C.muted} leading={1.5} style={{ marginTop: 10 }}>
         These are Trace’s own rules and they’re still being reviewed. The score describes what’s

@@ -28,6 +28,10 @@ export interface OFFProduct {
   // Only the live API returns these two; our own OFF copy doesn't store them.
   allergens_tags?: string[];
   traces_tags?: string[];
+  ingredients_text_en?: string | null;
+  // True when the ingredients came from the person's own pack, which makes
+  // the additives and nova_group our estimate (services/packIngredients.ts).
+  from_pack?: boolean;
   nutriments: {
     "energy-kcal_100g"?: number;
     fat_100g?: number;
@@ -60,6 +64,13 @@ export interface TraceScore {
     nutrition: { score: number; notes: string; basis: "food" | "drink" };
     certifications: string[];
   };
+}
+
+// For products with nutrition but no processing group.
+export interface PartialScore {
+  score: number; // 0–59
+  parts: Array<{ name: string; level: "Low" | "Medium" | "High"; points: number }>;
+  drink: boolean;
 }
 
 // ─── Air quality ──────────────────────────────────────────────────────

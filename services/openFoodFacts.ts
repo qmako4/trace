@@ -35,6 +35,7 @@ const FIELDS = [
   "image_url",
   "image_front_url",
   "ingredients_text",
+  "ingredients_text_en",
   "ingredients_n",
   "additives_n",
   "additives_tags",
@@ -69,7 +70,9 @@ async function tryLookup(baseUrl: string, barcode: string): Promise<OFFProduct |
   if (!res.ok) throw new Error(`Open Food Facts returned ${res.status}`);
   const json = (await res.json()) as { status: 0 | 1; product?: OFFProduct };
   if (json.status !== 1 || !json.product) return null;
-  return json.product;
+  // ingredients_text is in the product's main language, which may not be English.
+  const { ingredients_text_en: english, ...product } = json.product;
+  return { ...product, ingredients_text: english || product.ingredients_text || null };
 }
 
 async function tryLocalCopy(barcode: string): Promise<OFFProduct | null> {

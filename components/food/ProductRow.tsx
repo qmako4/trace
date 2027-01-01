@@ -8,14 +8,15 @@ interface ProductRowProps {
   brand: string | null;
   imageUrl: string | null;
   score: number | null;
+  partialScore?: number | null;
   onPress: () => void;
 }
 
-export function ProductRow({ name, brand, imageUrl, score, onPress }: ProductRowProps) {
+export function ProductRow({ name, brand, imageUrl, score, partialScore, onPress }: ProductRowProps) {
   return (
     <Press
       onPress={onPress}
-      accessibilityLabel={`${name}, ${scoreText(score)}`}
+      accessibilityLabel={`${name}, ${scoreText(score, partialScore)}`}
       style={{
         minHeight: 56,
         paddingVertical: 12,
@@ -36,9 +37,9 @@ export function ProductRow({ name, brand, imageUrl, score, onPress }: ProductRow
         </Txt>
       </View>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 7 }}>
-        <ScoreDot score={score} />
+        <ScoreDot score={score} partial={partialScore} />
         <Txt size={15} weight={600} maxFontSizeMultiplier={1.5}>
-          {scoreText(score)}
+          {scoreText(score, partialScore)}
         </Txt>
       </View>
     </Press>

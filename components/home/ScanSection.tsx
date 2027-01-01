@@ -223,7 +223,7 @@ function RecentCard({ row, onAdd }: { row: ScanHistoryRow; onAdd: () => void }) 
     <View style={[cardStyle, { width: 164, padding: 12 }]}>
       <Press
         onPress={() => router.push({ pathname: "/scan-result", params: { barcode: row.barcode } })}
-        accessibilityLabel={`${name}, ${scoreText(row.score)}`}
+        accessibilityLabel={`${name}, ${scoreText(row.score, row.partial_score)}`}
       >
         <View style={{ alignItems: "center" }}>
           <ProductImage uri={row.product_image_url} width={122} height={122} />
@@ -243,6 +243,7 @@ function RecentCard({ row, onAdd }: { row: ScanHistoryRow; onAdd: () => void }) 
             brand: row.brand,
             imageUrl: row.product_image_url,
             score: row.score,
+            partialScore: row.partial_score,
           })
         }
         accessibilityLabel={saved ? `Remove ${name} from saved` : `Save ${name}`}
@@ -272,7 +273,7 @@ function RecentCard({ row, onAdd }: { row: ScanHistoryRow; onAdd: () => void }) 
           paddingRight: 2,
         }}
       >
-        <ScoreDot score={row.score} />
+        <ScoreDot score={row.score} partial={row.partial_score} />
         <Txt
           size={14}
           weight={600}
@@ -280,7 +281,7 @@ function RecentCard({ row, onAdd }: { row: ScanHistoryRow; onAdd: () => void }) 
           maxFontSizeMultiplier={1.3}
           style={{ flex: 1 }}
         >
-          {scoreText(row.score)}
+          {scoreText(row.score, row.partial_score)}
         </Txt>
         <RoundButton
           icon="plus"

@@ -19,6 +19,7 @@ export interface SavedProduct {
   brand: string | null;
   imageUrl: string | null;
   score: number | null;
+  partialScore?: number | null;
 }
 
 interface DeviceDataState {
@@ -26,6 +27,8 @@ interface DeviceDataState {
   flags: Flag[];
   targets: Partial<typeof DEFAULT_TARGETS>;
   saved: Record<string, SavedProduct[]>; // user id → products
+  packIngredients: Record<string, string>; // barcode → text from the pack
+  setPackIngredients: (barcode: string, text: string | null) => void;
   addRow: (row: ScanHistoryRow) => void;
   removeRow: (id: string) => void;
   toggleFlag: (flag: Flag) => void;
@@ -40,6 +43,14 @@ export const useDeviceData = create<DeviceDataState>()(
       flags: [],
       targets: {},
       saved: {},
+      packIngredients: {},
+      setPackIngredients: (barcode, text) =>
+        set((s) => {
+          const next = { ...s.packIngredients };
+          if (text) next[barcode] = text;
+          else delete next[barcode];
+          return { packIngredients: next };
+        }),
       addRow: (row) =>
         set((s) => {
           // Looking at the same product again replaces its earlier scan.

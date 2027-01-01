@@ -37,13 +37,16 @@ export default function ScanResultScreen() {
   const router = useRouter();
   const { barcode } = useLocalSearchParams<{ barcode: string }>();
   const { mutate, data, error } = useScan();
-  const fired = useRef(false);
+  const pack = useDeviceData((s) => (barcode ? s.packIngredients[barcode] : undefined));
+  const lastLookup = useRef<string | null>(null);
 
+  // Looks it up again after the person adds or changes the ingredients.
   useEffect(() => {
-    if (!barcode || fired.current) return;
-    fired.current = true;
+    const key = `${barcode}|${pack ?? ""}`;
+    if (!barcode || lastLookup.current === key) return;
+    lastLookup.current = key;
     mutate({ barcode });
-  }, [barcode, mutate]);
+  }, [barcode, pack, mutate]);
 
   const back = () => (router.canGoBack() ? router.back() : router.replace("/(tabs)/trace"));
 
@@ -101,8 +104,9 @@ function Result({
   result: ScanResult;
   onBack: () => void;
 }) {
+  const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { product, score } = result;
+  const { product, score, partial } = result;
   const item = foodItemFrom(result, barcode);
   const flags = useDeviceData((s) => s.flags);
   const { isSaved, toggle } = useSavedProducts();
@@ -113,6 +117,8 @@ function Result({
   const saved = isSaved(barcode);
   const ingredients = parseIngredients(product.ingredients_text);
   const unit = isDrink(product) ? "ml" : "g";
+  const addIngredients = () =>
+    router.push({ pathname: "/add-ingredients", params: { barcode, name } });
 
   return (
     <View style={{ flex: 1, backgroundColor: C.white }}>
@@ -144,6 +150,7 @@ function Result({
                   brand: item.brand,
                   imageUrl: item.product_image_url,
                   score: item.score,
+                  partialScore: item.partial_score,
                 })
               }
             />
@@ -174,7 +181,12 @@ function Result({
           </Txt>
 
           <Flags product={product} flags={flags} />
-          <ScoreCard score={score} />
+          <ScoreCard
+            score={score}
+            partial={partial}
+            fromPack={!!product.from_pack}
+            onAddIngredients={addIngredients}
+          />
 
           <View
             style={{
@@ -244,6 +256,11 @@ function Result({
             <Txt size={15} color={C.muted} style={{ marginTop: 4 }}>
               Open Food Facts has no ingredients list for this product.
             </Txt>
+          ) : null}
+          {product.from_pack ? (
+            <Note style={{ marginTop: 10 }}>
+              You added this list from the pack. It’s kept on this phone only.
+            </Note>
           ) : null}
 
           <View style={{ marginTop: 26 }}>
