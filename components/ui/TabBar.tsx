@@ -1,10 +1,10 @@
 // Bottom bar: light grey, rounded top corners, line icons with names.
 
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { BottomTabBarProps } from "expo-router/build/layouts/Tabs";
 import { Icon, type IconName } from "./Icon";
-import { Txt } from "./kit";
+import { Press, Txt } from "./kit";
 import { C, TAB_BAR_HEIGHT } from "./theme";
 
 const TABS: Record<string, { icon: IconName; label: string }> = {
@@ -54,7 +54,7 @@ export function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
           const { icon, label } = TABS[route.name];
           const color = focused ? C.text : C.muted;
           return (
-            <Pressable
+            <Press
               key={route.key}
               onPress={() => {
                 const event = emitter.emit({
@@ -67,14 +67,14 @@ export function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
               accessibilityRole="tab"
               accessibilityState={{ selected: focused }}
               accessibilityLabel={label}
-              style={({ pressed }) => ({
+              pressedOpacity={0.5}
+              style={{
                 flex: 1,
                 minHeight: 58,
                 alignItems: "center",
                 justifyContent: "center",
                 gap: 4,
-                opacity: pressed ? 0.5 : 1,
-              })}
+              }}
             >
               <Icon name={icon} size={25} color={color} strokeWidth={focused ? 2 : 1.8} />
               <Txt
@@ -87,7 +87,7 @@ export function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
               >
                 {label}
               </Txt>
-            </Pressable>
+            </Press>
           );
         })}
     </View>

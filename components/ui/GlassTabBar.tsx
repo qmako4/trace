@@ -4,12 +4,13 @@
 // - Older iOS / Android: frosted blur (expo-blur) with a light tint.
 // Hidden on the full-screen camera tab.
 
-import { Platform, Pressable, StyleSheet, View } from "react-native";
+import { Platform, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { BottomTabBarProps } from "expo-router/build/layouts/Tabs";
 import { BlurView } from "expo-blur";
 import { GlassView, isLiquidGlassAvailable } from "expo-glass-effect";
 import { Icon, type IconName } from "./Icon";
+import { Press } from "./kit";
 
 const TABS: Record<string, { icon: IconName; label: string }> = {
   trace: { icon: "house", label: "Home" },
@@ -67,19 +68,19 @@ export function GlassTabBar({ state, emitter, navigateToTab }: BottomTabBarProps
             if (!focused && !event.defaultPrevented) navigateToTab(route.key);
           };
           return (
-            <Pressable
+            <Press
               key={route.key}
               onPress={onPress}
               accessibilityRole="tab"
               accessibilityState={{ selected: focused }}
               accessibilityLabel={t.label}
               hitSlop={4}
-              style={({ pressed }) => ({
+              pressedOpacity={0.5}
+              style={{
                 flex: 1,
                 alignItems: "center",
                 justifyContent: "center",
-                opacity: pressed ? 0.5 : 1,
-              })}
+              }}
             >
               <Icon
                 name={t.icon}
@@ -87,7 +88,7 @@ export function GlassTabBar({ state, emitter, navigateToTab }: BottomTabBarProps
                 color={focused ? ACTIVE : IDLE}
                 strokeWidth={focused ? 2.2 : 1.6}
               />
-            </Pressable>
+            </Press>
           );
         })}
       </View>

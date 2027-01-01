@@ -1,7 +1,7 @@
 // Building blocks for the approved design. Text scales with the iOS text
 // size setting, so containers use minHeight rather than fixed heights.
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import {
   Modal,
   Pressable,
@@ -91,14 +91,33 @@ export const deepCardStyle: ViewStyle = {
 interface PressProps extends Omit<PressableProps, "style" | "children"> {
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
+  pressedOpacity?: number;
 }
 
-export function Press({ children, style, ...rest }: PressProps) {
+// Use this instead of Pressable with a function as its style. NativeWind
+// drops function styles on iPhone, which leaves the button with no style at all.
+export function Press({
+  children,
+  style,
+  pressedOpacity = 0.6,
+  onPressIn,
+  onPressOut,
+  ...rest
+}: PressProps) {
+  const [pressed, setPressed] = useState(false);
   return (
     <Pressable
       accessibilityRole="button"
       {...rest}
-      style={({ pressed }) => [style, pressed ? { opacity: 0.6 } : null]}
+      onPressIn={(e) => {
+        setPressed(true);
+        onPressIn?.(e);
+      }}
+      onPressOut={(e) => {
+        setPressed(false);
+        onPressOut?.(e);
+      }}
+      style={[style, pressed && !rest.disabled ? { opacity: pressedOpacity } : null]}
     >
       {children}
     </Pressable>
