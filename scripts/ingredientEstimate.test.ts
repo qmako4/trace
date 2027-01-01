@@ -25,7 +25,8 @@ test("reads a messy scan: line breaks, heading and the next panel", () => {
   assert.equal(e.score.breakdown.nova.tier, 4);
   assert.equal(e.sugarPlace, 1);
   assert.ok(!/nuts|Energy/.test(e.product.ingredients_text ?? ""));
-  assert.ok(estimateReasons(e).some((r) => r.includes("emulsifiers")));
+  const { negatives } = estimateReasons(e);
+  assert.match(negatives.find((r) => r.id === "nova")?.subtitle ?? "", /emulsifiers/);
 });
 
 test("a percentage on the pack beats the place in the list", () => {
@@ -54,4 +55,15 @@ test("salt and sugar inside words or 'no added' claims don't count", () => {
   const e = est("Unsalted peanuts");
   assert.equal(e.saltPlace, null);
   assert.equal(e.sugarPlace, null);
+});
+
+test("never shows guessed grams as if they came from the pack", () => {
+  for (const text of ["Sugar, wheat flour, salt", "Orange juice", "Apples", "Water, sugar, citric acid"]) {
+    const { negatives, positives, other } = estimateReasons(est(text));
+    for (const r of [...negatives, ...positives, ...other]) {
+      if (r.id !== "sugar" && r.id !== "salt") continue;
+      assert.equal(r.value, null);
+      assert.ok(!/\d+(\.\d+)? g\b/.test(`${r.title} ${r.subtitle} ${r.detail}`), `${text}: ${r.detail}`);
+    }
+  }
 });

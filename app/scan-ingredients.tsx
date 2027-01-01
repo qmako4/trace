@@ -7,10 +7,12 @@ import { Platform, ScrollView, TextInput, View } from "react-native";
 import { useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { EstimateCard } from "@/components/scan/EstimateCard";
-import { ExpandRow, Heading, Note, PillButton, RoundButton, Title, Txt } from "@/components/ui/kit";
-import { C, FONT, GUTTER } from "@/components/ui/theme";
-import { estimateFromIngredients } from "@/services/ingredientEstimate";
-import { checkFlags, parseIngredients } from "@/services/ingredients";
+import { IngredientCards } from "@/components/scan/IngredientCards";
+import { ReasonCards } from "@/components/scan/ReasonCards";
+import { Note, PillButton, RoundButton, Title, Txt } from "@/components/ui/kit";
+import { C, FONT } from "@/components/ui/theme";
+import { estimateFromIngredients, estimateReasons } from "@/services/ingredientEstimate";
+import { checkFlags } from "@/services/ingredients";
 import { cleanPackText } from "@/services/packIngredients";
 import { useDeviceData } from "@/store/deviceData";
 
@@ -27,9 +29,7 @@ export default function ScanIngredients() {
   const router = useRouter();
   const flags = useDeviceData((s) => s.flags);
   const [text, setText] = useState("");
-  const [open, setOpen] = useState<Record<number, boolean>>({});
   const estimate = useMemo(() => estimateFromIngredients(text), [text]);
-  const ingredients = estimate ? parseIngredients(estimate.product.ingredients_text) : [];
   // Checks the whole text, because the score leaves out "may contain" wording.
   const hits = estimate
     ? checkFlags({ ...estimate.product, ingredients_text: cleanPackText(text) }, flags).hits
@@ -37,15 +37,15 @@ export default function ScanIngredients() {
   const back = () => (router.canGoBack() ? router.back() : router.replace("/(tabs)/trace"));
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: C.white }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: C.fill }}>
       <ScrollView
         automaticallyAdjustKeyboardInsets
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
-        contentContainerStyle={{ paddingHorizontal: GUTTER, paddingTop: 8, paddingBottom: 40 }}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 40 }}
       >
         <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-          <RoundButton icon="chevron-left" label="Back" onPress={back} />
+          <RoundButton icon="chevron-left" label="Back" bg={C.white} onPress={back} />
           <View style={{ flex: 1 }}>
             <Title>Scan the ingredients</Title>
           </View>
@@ -77,10 +77,7 @@ export default function ScanIngredients() {
 
         <TextInput
           value={text}
-          onChangeText={(v) => {
-            setText(v);
-            setOpen({});
-          }}
+          onChangeText={setText}
           autoFocus
           multiline
           autoCorrect={false}
@@ -94,7 +91,7 @@ export default function ScanIngredients() {
             minHeight: 120,
             maxHeight: 190,
             borderRadius: 22,
-            backgroundColor: C.fill,
+            backgroundColor: C.white,
             padding: 18,
             paddingTop: 18,
             fontFamily: FONT[500],
@@ -120,24 +117,19 @@ export default function ScanIngredients() {
           </Txt>
         ) : null}
 
-        {ingredients.length > 0 ? (
-          <View style={{ marginTop: 26 }}>
-            <Heading>What we read</Heading>
-            <Note>Check this against the pack. Fix any mistakes in the box above.</Note>
-            {ingredients.map((g, i) => (
-              <ExpandRow
-                key={i}
-                title={g.name}
-                subtitle={g.additive ? "Additive" : undefined}
-                detail={g.detail}
-                open={!!open[i]}
-                onToggle={() => setOpen((o) => ({ ...o, [i]: !o[i] }))}
-              />
-            ))}
-          </View>
+        {estimate ? (
+          <>
+            <ReasonCards reasons={estimateReasons(estimate)} />
+            <IngredientCards
+              key={estimate.product.ingredients_text}
+              text={estimate.product.ingredients_text}
+              fromPack={false}
+            />
+          </>
         ) : null}
         <Note style={{ marginTop: 16 }}>
-          Nothing you scan here leaves your phone. Always check the pack itself for allergens.
+          Check the list against the pack, and fix any mistakes in the box. Nothing you scan here
+          leaves your phone or gets saved. Always check the pack itself for allergens.
         </Note>
       </ScrollView>
     </SafeAreaView>

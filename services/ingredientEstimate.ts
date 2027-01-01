@@ -13,6 +13,7 @@ import type { OFFProduct, TraceScore } from "@/types";
 import { hasAddedSugar } from "./foodTypes";
 import { splitIngredients } from "./ingredients";
 import { additivesIn, cleanPackText, estimateNova, listOnly, looksLikeIngredients } from "./packIngredients";
+import { reasonsFor, type Reason, type Reasons } from "./reasons";
 import { scoreIfKnown } from "./scoring";
 
 // Grams per 100 g by place in the list: first, second, third…
@@ -237,26 +238,43 @@ export function estimateFromIngredients(raw: string): IngredientEstimate | null 
 }
 
 const ordinal = (n: number) =>
-  ["first", "second", "third", "fourth", "fifth", "sixth"][n - 1] ?? `number ${n}`;
+  ["First", "Second", "Third", "Fourth", "Fifth", "Sixth"][n - 1] ?? `Number ${n}`;
+const LIST_ORDER = "Packs list ingredients from most to least. The list doesn’t give grams, so this is a guess from its place.";
 
-// Plain sentences for the score card, in the order the score weighs them.
-export function estimateReasons({ score, sugarPlace, saltPlace, processedSigns }: IngredientEstimate): string[] {
-  const { type, nova } = score.breakdown;
-  const unknown = type.name === "Other food" || type.name === "Drink";
-  const processing =
-    nova.tier === 4
-      ? processedSigns.length > 0
-        ? `Looks ultra-processed: it has ${processedSigns.slice(0, 3).join(", ")}.`
-        : "Looks ultra-processed from its ingredients."
-      : nova.tier === 1
-        ? "Nothing in the list points to heavy processing."
-        : "Looks processed, but not ultra-processed.";
-  const place = (name: string, n: number | null) =>
-    n === null ? `No added ${name} listed.` : `${name === "salt" ? "Salt" : "Added sugar"} is ${ordinal(n)} in the list.`;
-  return [
-    unknown ? "We couldn’t tell what type of food this is." : `Our best guess at the type: ${type.name.toLowerCase()}.`,
-    processing,
-    place("sugar", sugarPlace),
-    place("salt", saltPlace),
-  ];
+// The usual good and bad points, reworded so that nothing we guessed reads as
+// a fact from the pack. The grams behind the score are never shown.
+export function estimateReasons(e: IngredientEstimate): Reasons {
+  const reword = (r: Reason): Reason => {
+    if (r.id === "sugar" || r.id === "salt") {
+      const place = r.id === "sugar" ? e.sugarPlace : e.saltPlace;
+      const name = r.id === "sugar" ? "added sugar" : "salt";
+      if (place === null) {
+        if (r.title.endsWith("juice sugar")) {
+          return { ...r, title: "Contains juice sugar", subtitle: "Counts like added sugar", value: null, detail: "Sugar in juice counts the same way as added sugar." };
+        }
+        return { ...r, title: `No ${name} listed`, subtitle: "In the ingredients we read", value: null, detail: `We didn’t find ${name} in the list. Check nothing was missed in the scan.` };
+      }
+      const level = r.title.startsWith("High") ? "high in" : r.title.startsWith("Some") ? "has some" : "low in";
+      return {
+        ...r,
+        title: level === "has some" ? `Has some ${name}` : `Probably ${level} ${name}`,
+        subtitle: `${ordinal(place)} in the list`,
+        value: null,
+        detail: LIST_ORDER,
+      };
+    }
+    if (r.id === "type") {
+      return { ...r, detail: `This type is our best guess from the first few ingredients. ${r.detail}` };
+    }
+    if (r.id === "nova" && e.processedSigns.length > 0) {
+      return { ...r, subtitle: `Has ${e.processedSigns.slice(0, 3).join(", ")}` };
+    }
+    return r;
+  };
+  const all = reasonsFor(e.product);
+  return {
+    negatives: all.negatives.map(reword),
+    positives: all.positives.map(reword),
+    other: all.other.map(reword),
+  };
 }
