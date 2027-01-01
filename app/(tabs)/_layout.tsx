@@ -1,4 +1,4 @@
-// Bottom navigation: Home, Calories, Scan, Map, Profile. Saved stays a
+// Bottom navigation: Home, Calories, Scan, Profile. Saved stays a
 // route but is opened from Profile instead of taking a slot in the bar.
 
 import { View } from "react-native";
@@ -16,7 +16,6 @@ export default function TabsLayout() {
         <Tabs.Screen name="trace" />
         <Tabs.Screen name="calories" />
         <Tabs.Screen name="scan" />
-        <Tabs.Screen name="map" />
         <Tabs.Screen name="profile" />
         <Tabs.Screen name="saved" />
       </Tabs>

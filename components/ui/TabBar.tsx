@@ -11,7 +11,6 @@ const TABS: Record<string, { icon: IconName; label: string }> = {
   trace: { icon: "house", label: "Home" },
   calories: { icon: "flame", label: "Calories" },
   scan: { icon: "scan", label: "Scan" },
-  map: { icon: "map", label: "Map" },
   profile: { icon: "user", label: "Profile" },
 };
 

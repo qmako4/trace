@@ -88,26 +88,6 @@ export function ScanSection() {
             </Svg>
           }
         />
-        <Hero
-          bg={C.mist}
-          color={C.text}
-          eyebrow="Map"
-          title={"Fresh food\nnear you"}
-          button="Open map"
-          onPress={() => router.navigate("/(tabs)/map")}
-          art={
-            <Svg width={300} height={238} style={{ position: "absolute", right: 0, bottom: 0 }}>
-              <G stroke="#cdd7dc" strokeWidth={7} fill="none">
-                <Path d="M150 250C170 170 220 170 310 120M230 250C225 190 260 150 262-10M120 215C190 225 250 200 310 205" />
-              </G>
-              <Path
-                d="M238 187s19-16 19-32a19 19 0 0 0-38 0c0 16 19 32 19 32z"
-                fill={C.text}
-              />
-              <Circle cx={238} cy={155} r={7} fill={C.mist} />
-            </Svg>
-          }
-        />
       </ScrollView>
 
       <View

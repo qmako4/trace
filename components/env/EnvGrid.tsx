@@ -1,14 +1,12 @@
-// Environment grid — Air, Water (top), UV (mid), Food (bottom).
+// Environment grid — Air, Water (top), UV, beaches.
 
 import { View } from "react-native";
 import { useRouter } from "expo-router";
 import { EnvCard } from "./EnvCard";
-import { FoodEnvCard } from "./FoodEnvCard";
 import { UvEnvCard } from "./UvEnvCard";
 import { BeachCard } from "./BeachCard";
 import { useAirQuality } from "@/hooks/useAirQuality";
 import { useWaterQuality } from "@/hooks/useWaterQuality";
-import { useProducersNearby } from "@/hooks/useProducers";
 import { useWeather } from "@/hooks/useWeather";
 import type { WaterQualityResult } from "@/types";
 
@@ -44,8 +42,6 @@ export function EnvGrid() {
   const air = useAirQuality();
   const water = useWaterQuality();
   const weather = useWeather();
-  const producers = useProducersNearby(48);
-  const nearest = producers.data?.[0];
 
   return (
     <View className="px-4" style={{ gap: 10 }}>
@@ -138,13 +134,6 @@ export function EnvGrid() {
           band="warn"
         />
       )}
-
-      <FoodEnvCard
-        count={producers.data?.length ?? 0}
-        nearestMiles={nearest ? nearest.distance_km * 0.621371 : undefined}
-        nearestName={nearest?.name}
-        onPress={() => router.push("/(tabs)/map")}
-      />
 
       <BeachCard onPress={() => router.push("/beach-quality")} />
     </View>

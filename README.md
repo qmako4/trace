@@ -12,7 +12,7 @@ Environment-first UK iOS app. Surfaces the air, water and food around you, and l
 - **Cloudflare R2** — all image storage (producer photos, product images, future user uploads).
 - **TanStack Query** — every external read goes through it.
 - **Zustand** — lightweight client state (location, prefs).
-- **react-native-maps** — map screen, Apple Maps on iOS / Google Maps on Android.
+- **react-native-maps** — raw milk map (Home, Dairy), Apple Maps on iOS / Google Maps on Android.
 - **expo-camera** — barcode scanning (the standalone `expo-barcode-scanner` package was deprecated in SDK 51).
 - **expo-location** — geolocation.
 
@@ -136,13 +136,13 @@ For barcode scanning on a real device you'll likely need a development build (`e
 app/                 expo-router file routes
   (onboarding)/      welcome + 3 explainer slides
   (auth)/            sign-in, sign-up
-  (tabs)/            trace, map, scan, saved, profile
+  (tabs)/            trace, calories, scan, saved, profile
   producer/[id].tsx  producer detail (stack)
   scan-result.tsx    scan result (modal)
 components/          UI primitives + composed bits
   ui/                Text, Button, Pill, Ring, GroupedList, Icon…
-  env/               environment cards (Air, Water, Food)
-  map/               MapHeader, MapPin, ZoomControls, NearbySheet
+  env/               environment cards (Air, Water)
+  map/               MilkBottle pin, FarmHours, DirectionsButtons
   scan/              HeroRing, BreakdownList
   history/           Recent scans, traced-to-source, recent places
 services/            external integrations

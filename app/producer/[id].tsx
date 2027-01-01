@@ -23,7 +23,7 @@ export default function ProducerDetail() {
 
   const isSaved = saved.data?.some((p) => p.id === id) ?? false;
 
-  const back = () => (router.canGoBack() ? router.back() : router.replace("/(tabs)/map"));
+  const back = () => (router.canGoBack() ? router.back() : router.replace("/(tabs)/trace"));
 
   if (!producer.data) {
     return (

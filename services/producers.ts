@@ -1,21 +1,7 @@
 // Producer queries against Supabase.
 
 import { supabase } from "./supabase";
-import type { ProducerRow, ProducerNearbyRow } from "@/types";
-
-export async function getProducersNearby(
-  lat: number,
-  lng: number,
-  radiusKm: number,
-): Promise<ProducerNearbyRow[]> {
-  const { data, error } = await supabase.rpc("producers_nearby", {
-    in_lat: lat,
-    in_lng: lng,
-    in_radius_km: radiusKm,
-  });
-  if (error) throw error;
-  return (data ?? []) as ProducerNearbyRow[];
-}
+import type { ProducerRow } from "@/types";
 
 export async function getProducerById(id: string): Promise<ProducerRow | null> {
   const { data, error } = await supabase.from("producers").select("*").eq("id", id).maybeSingle();
