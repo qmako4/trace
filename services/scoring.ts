@@ -1,243 +1,117 @@
-// Trace score — calculates a 0-100 score from an Open Food Facts product.
+// Trace score — a 0-100 score from an Open Food Facts product.
 //
-// Weights:
-//   40% Nutrition — the average of the UK front-of-pack levels for fat,
-//     saturates, sugars and salt (Low 100, Medium 50, High 0), per 100g, or
-//     per 100ml for drinks. A figure that isn't listed is left out.
-//   35% NOVA classification (from OFF)
-//     NOVA is a peer-reviewed system by Monteiro et al at the University
-//     of São Paulo (2019). Adopted by FAO, WHO and multiple national
-//     health bodies. Open Food Facts auto-derives the NOVA group from
-//     the ingredient list.
-//     Ultra-processed products (NOVA 4) can't score above 39, so they
-//     always land in the "Low" band.
-//   25% Additive count and EFSA risk
-//     EFSA — European Food Safety Authority (efsa.europa.eu) publishes
-//     official EU safety opinions per additive. OFF cross-references its
-//     additives_tags against EFSA opinions.
-// When OFF has no additive or no nutrition information, that part is left
-// out and the others are scaled up to 100%. Where a product is sold is
-// shown but doesn't count.
+//   40% Type of food, from long-term studies (services/foodTypes.ts)
+//   35% How processed it is (the NOVA group from Open Food Facts)
+//   25% Added sugar and salt: the worse of the two
+//
+// The studies, the figures and the limits are in docs/SCORING.md. The
+// weights and cut-offs are Trace's own judgement.
 
 import type { OFFProduct, PartialScore, TraceScore } from "@/types";
-import { isDrink, nutritionTiles } from "./ingredients";
+import { foodType, hasAddedSugar, isScored } from "./foodTypes";
+import { isDrink } from "./ingredients";
 
-export const WEIGHTS = { nutrition: 40, nova: 35, additives: 25 } as const;
+export const WEIGHTS = { type: 40, nova: 35, sugarSalt: 25 } as const;
+const NOVA_POINTS = { 1: 100, 2: 80, 3: 60, 4: 0 } as const;
 
-// Highest score an ultra-processed product can get: the top of "Low".
-export const ULTRA_PROCESSED_CAP = 39;
-
-// EFSA-flagged additives the app treats as "high risk" — short list for
-// v0.1, drawn from EFSA re-evaluation opinions and the UK Food Standards
-// Agency's Southampton Six colourings. Extend over time.
-const HIGH_RISK_ADDITIVES = new Set([
-  "en:e102", // Tartrazine
-  "en:e104", // Quinoline yellow
-  "en:e110", // Sunset yellow
-  "en:e122", // Carmoisine
-  "en:e124", // Ponceau 4R
-  "en:e129", // Allura red
-  "en:e171", // Titanium dioxide (banned EU 2022)
-  "en:e249", // Potassium nitrite
-  "en:e250", // Sodium nitrite
-  "en:e251", // Sodium nitrate
-  "en:e320", // BHA
-  "en:e321", // BHT
-  "en:e951", // Aspartame (IARC class 2B, 2023)
-]);
-
-// Cosmetic ingredients of concern — EWG / Hawaii reef-safe regulations /
-// EU 1223/2009 endocrine-disruption flags. Strings are matched as
-// substrings against ingredients_text (case-insensitive).
-const COSMETIC_CONCERNS = [
-  "oxybenzone", // Hormone disruption, banned for reef damage (HI, palau)
-  "octinoxate", // Banned in Hawaii reefs
-  "homosalate", // Hormone disruption flagged by EU SCCS
-  "octocrylene", // Breaks down into benzophenone (possible carcinogen)
-  "retinyl palmitate", // Vit A — may speed UV skin damage
-  "parabens", // Methyl/ethyl/butyl/propyl-paraben — endocrine
-  "formaldehyde",
-  "phthalate",
-  "triclosan",
-];
-
-function scoreFromNova(nova: 1 | 2 | 3 | 4 | null): number {
-  // Linear scale: NOVA 1 = 100, NOVA 4 = 25.
-  // If unknown, treat as middling.
-  if (nova === null) return 60;
-  return { 1: 100, 2: 85, 3: 55, 4: 25 }[nova];
-}
-
-function scoreFromAdditives(product: OFFProduct): TraceScore["breakdown"]["additives"] {
-  const tags = product.additives_tags ?? [];
-  // Null means OFF doesn't say, which is not the same as none.
-  const listed = product.additives_n ?? (tags.length > 0 ? tags.length : null);
-  const highRiskHits = tags.filter((t) => HIGH_RISK_ADDITIVES.has(t)).length;
-
-  // For cosmetics, ingredient string is the better signal (additives_n
-  // mostly empty). Scan for flagged ingredients in plain text.
-  const ingredientsLower = (product.ingredients_text ?? "").toLowerCase();
-  const cosmeticHits = COSMETIC_CONCERNS.filter((c) =>
-    ingredientsLower.includes(c),
-  ).length;
-
-  const totalHits = highRiskHits + cosmeticHits;
-  if (listed === null && totalHits === 0) return { score: null, risk: "unknown", count: null };
-  const count = listed ?? 0;
-
-  let risk: "low" | "medium" | "high";
-  if (totalHits > 0 || count >= 5) {
-    risk = "high";
-  } else if (count >= 2) {
-    risk = "medium";
-  } else {
-    risk = "low";
-  }
-
-  const score =
-    risk === "low" ? 95 : risk === "medium" ? 65 : Math.max(15, 50 - totalHits * 10);
-
-  return { score, risk, count: count + cosmeticHits };
-}
-
-function readProvenance(
-  product: OFFProduct,
-  source: "supermarket" | "producer" | undefined,
-): TraceScore["breakdown"]["provenance"] {
-  if (source === "producer") {
-    return { status: "verified" };
-  }
-  const tags = product.countries_tags ?? [];
-  if (tags.length === 0) {
-    return { status: "unknown" };
-  }
-  const isUK = tags.some((t) => t === "en:united-kingdom" || t === "en:uk");
-  if (isUK) {
-    return { status: "verified" };
-  }
-  return { status: "imported" };
-}
-
-const LEVEL_POINTS = { Low: 100, Medium: 50, High: 0 } as const;
-
-function scoreFromNutrition(product: OFFProduct): TraceScore["breakdown"]["nutrition"] {
-  const parts: PartialScore["parts"] = [];
-  const missing: string[] = [];
-  for (const { name, level } of nutritionTiles(product)) {
-    if (level === null) missing.push(name);
-    else parts.push({ name, level, points: LEVEL_POINTS[level] });
-  }
-  return {
-    score: parts.length ? parts.reduce((sum, p) => sum + p.points, 0) / parts.length : null,
-    parts,
-    missing,
-    basis: isDrink(product) ? "drink" : "food",
-  };
-}
-
-function readCertifications(product: OFFProduct): string[] {
-  const labels = product.labels_tags ?? [];
-  const interesting: Array<[string, string]> = [
-    ["en:organic", "Organic"],
-    ["en:eu-organic", "EU Organic"],
-    ["en:soil-association-organic-standard", "Soil Association"],
-    ["en:fairtrade", "Fairtrade"],
-    ["en:red-tractor", "Red Tractor"],
-    ["en:rspca-assured", "RSPCA Assured"],
-    ["en:grass-fed", "Grass-fed"],
-    ["en:b-corp", "B Corp"],
-  ];
-  return interesting.filter(([tag]) => labels.includes(tag)).map(([, label]) => label);
-}
-
-function verdictFor(nova: 1 | 2 | 3 | 4 | null): TraceScore["verdict"] {
-  if (nova === 4) return "ultra_processed";
-  if (nova === 3) return "processed";
-  return "real_food";
-}
-
-function explanationFor(score: TraceScore): string {
-  const parts: string[] = [];
-  const v = score.verdict;
-  if (v === "real_food") parts.push("Real food.");
-  else if (v === "processed") parts.push("Processed.");
-  else parts.push("Ultra-processed.");
-
-  const { count } = score.breakdown.additives;
-  if (count === null) parts.push("additive information missing");
-  else if (count > 0) parts.push(`${count} additives`);
-  if (score.breakdown.provenance.status === "verified") {
-    parts.push("UK provenance");
-  } else if (score.breakdown.provenance.status === "imported") {
-    parts.push("imported");
-  }
-  if (score.breakdown.certifications.length > 0) {
-    parts.push(score.breakdown.certifications[0]);
-  }
-  return parts.join(" · ");
-}
-
-// Highest score a product can get on nutrition alone: the top of "OK". We
-// don't call something Good without knowing what's in it.
+// The top of "Low". Sweet and savoury snacks, and food with a day's sugar or
+// salt in 100 g, can't score above it.
+export const LOW_CAP = 39;
+// Highest score without a processing group: the top of "OK". We don't call
+// something Good without knowing how it's made.
 export const PARTIAL_CAP = 59;
 
-// Nutrition only, for products with no processing group: the average of the
-// UK front-of-pack levels for fat, saturates, sugars and salt. Null unless
-// all four are listed.
-export function partialScore(product: OFFProduct): PartialScore | null {
-  const { score, parts, missing, basis } = scoreFromNutrition(product);
-  if (score === null || missing.length > 0) return null;
-  return { score: Math.min(PARTIAL_CAP, Math.round(score)), parts, drink: basis === "drink" };
-}
+// A day's limit, in grams.
+export const DAY_LIMIT = { sugar: 25, salt: 5 } as const;
+// Drinks are judged on a 330 ml can, because nobody drinks 100 ml.
+const CAN = 3.3;
 
-// Null when Open Food Facts has no processing group for the product. It
-// is a big part of the score, so without it we'd be guessing.
-export function scoreIfKnown(
-  product: OFFProduct,
-  source?: "supermarket" | "producer",
-): TraceScore | null {
-  return product.nova_group == null ? null : calculateTraceScore(product, source);
-}
+type SugarSalt = TraceScore["breakdown"]["sugarSalt"];
 
-export function calculateTraceScore(
-  product: OFFProduct,
-  source?: "supermarket" | "producer",
-): TraceScore {
-  const novaTier = (product.nova_group ?? 3) as 1 | 2 | 3 | 4;
-  const nova = { tier: novaTier, score: scoreFromNova(product.nova_group) };
-  const additives = scoreFromAdditives(product);
-  const provenance = readProvenance(product, source);
-  const nutrition = scoreFromNutrition(product);
-  const certifications = readCertifications(product);
+// Null when the pack figures we'd need aren't listed.
+function sugarAndSalt(product: OFFProduct, juice: boolean): SugarSalt | null {
+  const n = product.nutriments;
+  const text = product.ingredients_text ?? "";
+  // Group 1 has nothing added, by definition.
+  const nothingAdded = product.nova_group === 1;
+  const addedSugar = text ? hasAddedSugar(product) : !nothingAdded;
+  const addedSalt = text ? /\b(?:salt|sel|sal|salz|sale)\b/i.test(text) : !nothingAdded;
 
-  // Parts with no information are left out, not guessed.
-  const all: Array<{ points: number | null; weight: number }> = [
-    { points: nutrition.score, weight: WEIGHTS.nutrition },
-    { points: nova.score, weight: WEIGHTS.nova },
-    { points: additives.score, weight: WEIGHTS.additives },
-  ];
-  const known = all.filter((p): p is { points: number; weight: number } => p.points !== null);
-  const total = Math.round(
-    known.reduce((sum, p) => sum + p.points * p.weight, 0) /
-      known.reduce((sum, p) => sum + p.weight, 0),
-  );
-  const capped = product.nova_group === 4 && total > ULTRA_PROCESSED_CAP;
+  // The pack doesn't split added from natural sugar, so once any is added we
+  // count all of it. Sugar in juice counts like added sugar.
+  const sugar = addedSugar || juice ? n.sugars_100g : 0;
+  const salt = n.salt_100g ?? (addedSalt ? undefined : 0);
+  if (typeof sugar !== "number" || typeof salt !== "number") return null;
 
-  const score: TraceScore = {
-    score: capped ? ULTRA_PROCESSED_CAP : total,
-    cappedFrom: capped ? total : null,
-    verdict: verdictFor(product.nova_group),
-    explanation: "",
-    breakdown: {
-      nova,
-      additives,
-      provenance,
-      nutrition,
-      certifications,
-    },
+  const portion = isDrink(product) ? CAN : 1;
+  const points = (grams: number, limit: number) =>
+    Math.max(0, 100 * (1 - (grams * portion) / limit));
+  const sugarPoints = points(sugar, DAY_LIMIT.sugar);
+  const saltPoints = points(salt, DAY_LIMIT.salt);
+  return {
+    points: Math.min(sugarPoints, saltPoints),
+    sugar,
+    salt,
+    sugarPoints,
+    saltPoints,
+    juice,
+    drink: isDrink(product),
   };
-  score.explanation = explanationFor(score);
-  return score;
+}
+
+function build(product: OFFProduct): { score: TraceScore | null; partial: PartialScore | null } {
+  const none = { score: null, partial: null };
+  if (!isScored(product)) return none;
+  const type = foodType(product);
+  const sugarSalt = sugarAndSalt(product, type.juice);
+  if (!sugarSalt) return none;
+
+  const daysWorth = !sugarSalt.drink && sugarSalt.points === 0;
+  const capped = type.treat || daysWorth;
+  const finish = (total: number, cap: number) => Math.round(Math.min(total, cap));
+  const known = type.points * WEIGHTS.type + sugarSalt.points * WEIGHTS.sugarSalt;
+
+  const tier = product.nova_group;
+  if (tier == null) {
+    // With no processing group the food type is most of the score, so we
+    // need to know it.
+    if (type.name === "Other food" || type.name === "Drink") return none;
+    return {
+      score: null,
+      partial: {
+        score: finish(known / (WEIGHTS.type + WEIGHTS.sugarSalt), capped ? LOW_CAP : PARTIAL_CAP),
+        type,
+        sugarSalt,
+      },
+    };
+  }
+
+  const novaPoints = NOVA_POINTS[tier];
+  const total = (known + novaPoints * WEIGHTS.nova) / 100;
+  const score = finish(total, capped ? LOW_CAP : 100);
+  return {
+    score: {
+      score,
+      cappedFrom: score < Math.round(total) ? Math.round(total) : null,
+      breakdown: {
+        type,
+        nova: { tier, points: novaPoints, estimated: !!product.nova_estimated },
+        sugarSalt,
+        additives: product.additives_n ?? null,
+      },
+    },
+    partial: null,
+  };
+}
+
+// Null when Open Food Facts has no processing group, or the sugar or salt we
+// need isn't listed. Without them we'd be guessing.
+export function scoreIfKnown(product: OFFProduct): TraceScore | null {
+  return build(product).score;
+}
+
+export function partialScore(product: OFFProduct): PartialScore | null {
+  return build(product).partial;
 }
 
 export function bandForScore(score: number): "good" | "warn" | "bad" {

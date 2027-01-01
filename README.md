@@ -175,7 +175,7 @@ docs/                DATA_SOURCES.md
 See **[docs/DATA_SOURCES.md](docs/DATA_SOURCES.md)** for full citations. Short version:
 - **Products** — [Open Food Facts](https://openfoodfacts.org) (ODbL, attribution required)
 - **Processing classification** — [NOVA, Monteiro et al, Univ. São Paulo (2019)](https://world.openfoodfacts.org/nova)
-- **Additive risk** — [EFSA](https://efsa.europa.eu) opinions
+- **Type of food** — long-term health studies, listed in [docs/SCORING.md](docs/SCORING.md)
 - **Water quality** — [Drinking Water Inspectorate](https://dwi.gov.uk) (UK regulator)
 - **Air quality** — Google Air Quality API (aggregates DEFRA [UK-AIR](https://uk-air.defra.gov.uk))
 - **Postcodes** — [postcodes.io](https://postcodes.io) (free, open)
@@ -183,24 +183,9 @@ See **[docs/DATA_SOURCES.md](docs/DATA_SOURCES.md)** for full citations. Short v
 
 ## Scoring methodology
 
-The Trace score is a 0–100 number, weighted as follows:
+The Trace score is a 0–100 number: 40% type of food (from long-term health studies), 35% how processed it is (NOVA) and 25% added sugar and salt. The rules, studies and limits are in [docs/SCORING.md](docs/SCORING.md).
 
-| Weight | Component | Source |
-|---|---|---|
-| 40% | Nutrition | Average of the UK front-of-pack levels for fat, saturates, sugars and salt (low 100, medium 50, high 0), per 100 g, or per 100 ml for ready-to-drink products |
-| 35% | NOVA classification (1–4) | OFF auto-derives from ingredients; system by Monteiro et al |
-| 25% | Additive count + EFSA risk | OFF `additives_tags` cross-referenced with our EFSA high-risk list |
-
-- Where a product is sold doesn't count.
-- NOVA 4 products are capped at 39, so they always show as "Low".
-- If OFF has no additive or no nutrition information, that part is left out and the other weights are scaled up to 100%. If only some of the four nutrition figures are listed, the average uses those.
-- Products with no NOVA group get a partial score from nutrition only: the average of their UK front-of-pack levels for fat, saturates, sugars and salt (low 100, medium 50, high 0), capped at 59. If any of the four is missing there is no score.
-- People can add the ingredients from the pack for those products. We then count additives and estimate the NOVA group from the ingredient rules on [OFF's NOVA page](https://world.openfoodfacts.org/nova), and label the result as an estimate. See `services/packIngredients.ts`.
-
-Verdict labels:
-- `real_food` — NOVA 1 or 2
-- `processed` — NOVA 3
-- `ultra_processed` — NOVA 4
+People can add the ingredients from the pack when Open Food Facts has no processing group. We then estimate it from the ingredient rules on [OFF's NOVA page](https://world.openfoodfacts.org/nova) and label it as an estimate. See `services/packIngredients.ts`.
 
 Score bands (colour-coded throughout the UI):
 - 80–100 → Great

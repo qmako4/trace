@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { checkFlags } from "../services/ingredients";
-import { additivesIn, cleanPackText, estimateNova, looksLikeIngredients, withPackIngredients } from "../services/packIngredients";
+import { additivesIn, cleanPackText, estimateNova, looksLikeIngredients, withPackIngredients, withPlainMilk } from "../services/packIngredients";
 import { partialScore, scoreIfKnown } from "../services/scoring";
 import type { OFFProduct } from "../types";
 
@@ -13,17 +13,18 @@ const product = (over: Partial<OFFProduct> = {}): OFFProduct =>
     ...over,
   }) as OFFProduct;
 
+const SHORTBREAD = { categories_tags: ["en:biscuits", "en:shortbread"] };
+
 test("shortbread with no ingredients gets a partial score", () => {
-  const p = partialScore(product());
-  assert.equal(p?.score, 25); // high, high, medium, medium
-  assert.deepEqual(p?.parts.map((x) => x.level), ["High", "High", "Medium", "Medium"]);
+  // (20*.4 + 36*.25) / .65 = 26
+  assert.equal(partialScore(product(SHORTBREAD))?.score, 26);
 });
 
-test("a partial score never reaches Good, and needs all four figures", () => {
-  const low = { fat_100g: 0, "saturated-fat_100g": 0, sugars_100g: 0, salt_100g: 0 };
-  assert.equal(partialScore(product({ nutriments: low }))?.score, 59);
-  assert.equal(partialScore(product({ nutriments: { ...low, salt_100g: undefined } })), null);
-  assert.equal(partialScore(product({ nutriments: {} })), null);
+test("a partial score never reaches Good, and needs the food type, sugar and salt", () => {
+  const yogurt = { categories_tags: ["en:yogurts"], ingredients_text: "milk" };
+  assert.equal(partialScore(product(yogurt))?.score, 59);
+  assert.equal(partialScore(product()), null);
+  assert.equal(partialScore(product({ ...SHORTBREAD, nutriments: {} })), null);
 });
 
 test("additives are found by number and name, once each", () => {
@@ -53,14 +54,23 @@ test("text after the list and may-contain wording don't change the group", () =>
 });
 
 test("added ingredients give a full score, Open Food Facts wins if it has a group", () => {
-  const added = withPackIngredients(product(), "Wheat flour, butter, sugar, salt");
+  const added = withPackIngredients(product(SHORTBREAD), "Wheat flour, butter, sugar, salt");
   assert.equal(added.from_pack, true);
   assert.equal(added.additives_n, 0);
-  // 25*.4 + 55*.35 + 95*.25 = 53
-  assert.equal(scoreIfKnown(added)?.score, 53);
-  const upf = scoreIfKnown(withPackIngredients(product(), "sugar, emulsifier (E471)"));
+  // 20*.4 + 60*.35 + 36*.25 = 38
+  assert.equal(scoreIfKnown(added)?.score, 38);
+  const upf = scoreIfKnown(withPackIngredients(product(SHORTBREAD), "sugar, emulsifier (E471)"));
   assert.ok(upf && upf.score <= 39);
   const known = product({ nova_group: 1 });
   assert.equal(withPackIngredients(known, "sugar, E471"), known);
   assert.ok(!looksLikeIngredients(" 12, 3 "));
+});
+
+test("plain milk is recognised when Open Food Facts doesn't know the wording", () => {
+  const group = (ingredients_text: string, categories_tags = ["en:milks"]) =>
+    withPlainMilk(product({ ingredients_text, categories_tags })).nova_group;
+  assert.equal(group("Pasteurised homogenised standardised whole milk"), 1);
+  assert.equal(group("Semi-skimmed _milk_ 100%."), 1);
+  assert.equal(group("Skimmed milk, sugar, cocoa"), null);
+  assert.equal(group("Whole milk", ["en:chocolates"]), null);
 });

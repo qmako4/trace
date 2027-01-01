@@ -148,5 +148,24 @@ export function withPackIngredients(product: OFFProduct, raw: string | undefined
     additives_tags: additives.map((e) => `en:${e}`),
     nova_group: estimateNova(text),
     from_pack: true,
+    nova_estimated: true,
   };
+}
+
+// "Pasteurised homogenised standardised whole milk" is plain milk, but Open
+// Food Facts doesn't recognise the wording and gives no processing group. Its
+// published rules put pasteurised milk in group 1.
+const PLAIN_MILK =
+  /^(?:(?:fresh|british|organic|pasteuri[sz]ed|homogeni[sz]ed|standardi[sz]ed|filtered|uht|long[\s-]life|whole|full[\s-]fat|semi[\s-]skimmed|skimmed|cows?|cow's|cow’s)[\s,]+)*milk\W*(?:100\s?%)?\W*$/i;
+
+export function withPlainMilk(product: OFFProduct): OFFProduct {
+  const text = (product.ingredients_text ?? "").replace(/_/g, "").trim();
+  if (
+    product.nova_group !== null ||
+    !(product.categories_tags ?? []).includes("en:milks") ||
+    !PLAIN_MILK.test(text)
+  ) {
+    return product;
+  }
+  return { ...product, nova_group: 1, nova_estimated: true };
 }

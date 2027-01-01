@@ -32,6 +32,8 @@ export interface OFFProduct {
   // True when the ingredients came from the person's own pack, which makes
   // the additives and nova_group our estimate (services/packIngredients.ts).
   from_pack?: boolean;
+  // True when we worked out the processing group ourselves.
+  nova_estimated?: boolean;
   nutriments: {
     "energy-kcal_100g"?: number;
     fat_100g?: number;
@@ -48,36 +50,45 @@ export interface OFFProduct {
 export type Verdict = "real_food" | "processed" | "ultra_processed";
 export type ScoreBand = "good" | "warn" | "bad";
 
+// What kind of food it is, from services/foodTypes.ts.
+export interface FoodType {
+  name: string;
+  points: number; // 0–100
+  // False when we found no study for it, so the points are our own.
+  studied: boolean;
+  // Sweet and savoury snacks, which can't score above Low.
+  treat: boolean;
+  juice: boolean;
+}
+
+export interface SugarSalt {
+  points: number; // the worse of the two below
+  sugar: number; // grams per 100 that count as added
+  salt: number;
+  sugarPoints: number;
+  saltPoints: number;
+  juice: boolean;
+  drink: boolean;
+}
+
 export interface TraceScore {
   score: number; // 0–100
-  // What the parts added up to, when the ultra-processed cap lowered it.
+  // What the parts added up to, when a limit lowered it.
   cappedFrom: number | null;
-  verdict: Verdict;
-  explanation: string;
   breakdown: {
-    nova: { tier: 1 | 2 | 3 | 4; score: number };
-    // Nulls mean Open Food Facts has no additive information, not "none".
-    additives:
-      | { count: number; risk: "low" | "medium" | "high"; score: number }
-      | { count: null; risk: "unknown"; score: null };
-    // Shown, but not part of the score.
-    provenance: { status: "verified" | "unknown" | "imported" };
-    // Score is null when none of the four figures are listed.
-    nutrition: {
-      score: number | null;
-      parts: PartialScore["parts"];
-      missing: string[];
-      basis: "food" | "drink";
-    };
-    certifications: string[];
+    type: FoodType;
+    nova: { tier: 1 | 2 | 3 | 4; points: number; estimated: boolean };
+    sugarSalt: SugarSalt;
+    // Shown, not scored. Null means Open Food Facts doesn't say.
+    additives: number | null;
   };
 }
 
-// For products with nutrition but no processing group.
+// For products with no processing group.
 export interface PartialScore {
   score: number; // 0–59
-  parts: Array<{ name: string; level: "Low" | "Medium" | "High"; points: number }>;
-  drink: boolean;
+  type: FoodType;
+  sugarSalt: SugarSalt;
 }
 
 // ─── Air quality ──────────────────────────────────────────────────────

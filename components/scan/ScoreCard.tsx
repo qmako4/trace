@@ -3,17 +3,28 @@ import { Linking, View } from "react-native";
 import { Icon } from "@/components/ui/Icon";
 import { cardStyle, Heading, PillButton, Press, Sheet, Txt } from "@/components/ui/kit";
 import { C, SCORE_LEVELS, scoreLevel } from "@/components/ui/theme";
-import { PARTIAL_CAP, ULTRA_PROCESSED_CAP, WEIGHTS } from "@/services/scoring";
-import type { PartialScore, TraceScore } from "@/types";
+import { DAY_LIMIT, LOW_CAP, PARTIAL_CAP, WEIGHTS } from "@/services/scoring";
+import type { PartialScore, SugarSalt, TraceScore } from "@/types";
+
+// Why there's no full score: we don't score this kind of product, the
+// processing group is missing, or the sugar or salt is.
+export type ScoreGap = "not_scored" | "processing" | "figures";
 
 interface ScoreCardProps {
   score: TraceScore | null;
   partial: PartialScore | null;
+  gap: ScoreGap | null;
   fromPack: boolean; // the ingredients came from the person, not Open Food Facts
   onAddIngredients: () => void;
 }
 
-export function ScoreCard({ score, partial, fromPack, onAddIngredients }: ScoreCardProps) {
+const NO_SCORE: Record<ScoreGap, string> = {
+  not_scored: "We don’t score alcohol, supplements, baby milk or baby food.",
+  processing: "Open Food Facts doesn’t have enough about this product for a score.",
+  figures: "The sugar or salt isn’t listed, so we can’t score this fairly.",
+};
+
+export function ScoreCard({ score, partial, gap, fromPack, onAddIngredients }: ScoreCardProps) {
   const [open, setOpen] = useState(false);
   const value = score?.score ?? partial?.score ?? null;
   const level = value === null ? null : scoreLevel(value);
@@ -33,7 +44,7 @@ export function ScoreCard({ score, partial, fromPack, onAddIngredients }: ScoreC
           >
             <View accessible>
               <Txt size={14} color={C.muted}>
-                {score ? "Ingredient score" : "Partial score · nutrition only"}
+                {score ? "Ingredient score" : "Partial score"}
               </Txt>
               <View style={{ flexDirection: "row", alignItems: "baseline", gap: 4 }}>
                 <Txt
@@ -98,17 +109,15 @@ export function ScoreCard({ score, partial, fromPack, onAddIngredients }: ScoreC
             No score yet
           </Txt>
           <Txt size={15} color={C.muted}>
-            {fromPack
-              ? "The ingredients you added don’t show how processed this is, and there isn’t enough nutrition information for a partial score."
-              : "Open Food Facts doesn’t say how processed this is, and there isn’t enough nutrition information for a partial score."}
+            {NO_SCORE[gap ?? "figures"]}
           </Txt>
         </View>
       )}
       {!score && partial ? (
         <Txt size={15} color={C.muted} style={{ marginTop: 14 }}>
           {fromPack
-            ? "The ingredients you added don’t show how processed this is, so only nutrition counts."
-            : "We don’t know how processed this is, so only fat, saturates, sugars and salt count."}{" "}
+            ? "The ingredients you added don’t show how processed this is, so that part is left out."
+            : "We don’t know how processed this is, so that part is left out."}{" "}
           It can’t score above {PARTIAL_CAP}.
         </Txt>
       ) : null}
@@ -117,7 +126,7 @@ export function ScoreCard({ score, partial, fromPack, onAddIngredients }: ScoreC
           Worked out from the ingredients you added. The processing group is our estimate.
         </Txt>
       ) : null}
-      {!score || fromPack ? (
+      {gap === "processing" || fromPack ? (
         <PillButton
           label={fromPack ? "Edit the ingredients" : "Add the ingredients"}
           onPress={onAddIngredients}
@@ -163,54 +172,40 @@ interface HowSheetProps {
   onClose: () => void;
 }
 
-// Mirrors the rules in services/scoring.ts.
+function sugarSaltText({ sugar, salt, juice, drink }: SugarSalt): string {
+  const g = (n: number) => `${Number(n.toFixed(1))} g`;
+  const per = `per 100 ${drink ? "ml" : "g"}`;
+  const first = sugar > 0 ? `${g(sugar)} ${juice ? "juice sugar" : "sugar"}` : "No added sugar";
+  return `${first} and ${g(salt)} salt ${per}`;
+}
+
+// Mirrors the rules in services/scoring.ts and docs/SCORING.md.
 export function HowSheet({ visible, score, partial, fromPack, onClose }: HowSheetProps) {
   const b = score?.breakdown;
-  const nutrition = b?.nutrition;
-  const drink = nutrition?.basis === "drink";
-  // Parts we have no information for are left out and the rest scaled up.
-  const known = {
-    nutrition: !b || nutrition?.score != null,
-    nova: true,
-    additives: !b || b.additives.score !== null,
-  };
-  const total =
-    (known.nutrition ? WEIGHTS.nutrition : 0) +
-    WEIGHTS.nova +
-    (known.additives ? WEIGHTS.additives : 0);
-  const share = (part: keyof typeof WEIGHTS) =>
-    !known[part]
-      ? "Left out"
-      : total === 100
-        ? `${WEIGHTS[part]}%`
-        : `About ${Math.round((WEIGHTS[part] / total) * 100)}%`;
+  const type = b?.type ?? partial?.type;
+  const sugarSalt = b?.sugarSalt ?? partial?.sugarSalt;
+  const total = WEIGHTS.type + WEIGHTS.sugarSalt;
+  const share = (w: number) => (partial ? `About ${Math.round((w / total) * 100)}%` : `${w}%`);
   const parts = [
     {
-      name: b ? `Nutrition per 100 ${drink ? "ml" : "g"}` : "Nutrition per 100 g or 100 ml",
-      share: share("nutrition"),
-      mine: nutrition
-        ? [
-            ...nutrition.parts.map((p) => `${p.name.toLowerCase()} ${p.level.toLowerCase()}`),
-            ...nutrition.missing.map((name) => `${name.toLowerCase()} not listed`),
-          ].join(", ")
-        : "Fat, saturates, sugars and salt",
-      points: nutrition?.score == null ? undefined : Math.round(nutrition.score),
+      name: "Type of food",
+      share: share(WEIGHTS.type),
+      mine: type ? `${type.name}${type.studied ? "" : ", no study found"}` : null,
+      points: type?.points,
     },
     {
       name: "How processed it is",
-      share: share("nova"),
-      mine: b ? `NOVA group ${b.nova.tier} of 4${fromPack ? ", our estimate" : ""}` : null,
-      points: b?.nova.score,
+      share: partial ? "Left out" : `${WEIGHTS.nova}%`,
+      mine: b
+        ? `NOVA group ${b.nova.tier} of 4${fromPack || b.nova.estimated ? ", our estimate" : ""}`
+        : null,
+      points: b?.nova.points,
     },
     {
-      name: "Additives",
-      share: share("additives"),
-      mine: b
-        ? b.additives.count === null
-          ? "Additive information is missing"
-          : `${b.additives.count} counted`
-        : null,
-      points: b?.additives.score ?? undefined,
+      name: "Added sugar and salt",
+      share: share(WEIGHTS.sugarSalt),
+      mine: sugarSalt ? sugarSaltText(sugarSalt) : "The worse of the two counts",
+      points: sugarSalt ? Math.round(sugarSalt.points) : undefined,
     },
   ];
   return (
@@ -219,16 +214,6 @@ export function HowSheet({ visible, score, partial, fromPack, onClose }: HowShee
       <Txt color={C.muted} leading={1.5} style={{ marginTop: 8 }}>
         Trace gives each part points out of 100, then adds them up by how much each part counts.
       </Txt>
-      {partial ? (
-        <View style={{ marginTop: 14, borderRadius: 18, backgroundColor: C.fill, padding: 16 }}>
-          <Txt weight={600}>This one has a partial score</Txt>
-          <Txt size={15} leading={1.5} style={{ marginTop: 4 }}>
-            {partial.parts.map((p) => `${p.name}: ${p.level.toLowerCase()}, ${p.points}`).join(". ")}.
-            The score is the average, up to {PARTIAL_CAP}. The levels are the UK front-of-pack limits
-            per 100 {partial.drink ? "ml" : "g"}. A full score needs the parts below.
-          </Txt>
-        </View>
-      ) : null}
       <View style={{ marginTop: 10 }}>
         {parts.map((p) => (
           <View
@@ -255,28 +240,31 @@ export function HowSheet({ visible, score, partial, fromPack, onClose }: HowShee
       </View>
       {score?.cappedFrom != null ? (
         <Txt size={15} weight={600} leading={1.5} style={{ marginTop: 14 }}>
-          The parts add up to {score.cappedFrom}, but this product is ultra-processed, so its score
-          stops at {ULTRA_PROCESSED_CAP}.
+          The parts add up to {score.cappedFrom}, but{" "}
+          {score.breakdown.type.treat
+            ? "sweet and savoury snacks"
+            : "food with a day’s sugar or salt in 100 g"}{" "}
+          can’t score above {LOW_CAP}.
         </Txt>
       ) : null}
       <Txt size={15} color={C.muted} leading={1.5} style={{ marginTop: 14 }}>
-        Ultra-processed products (NOVA group 4) can’t score above {ULTRA_PROCESSED_CAP}, so they
-        always show as Low. If additive or nutrition information is missing, we leave that part out
-        and the others count for more.
+        Type of food comes from long-term studies of what people eat and how long they live. Nuts,
+        olive oil, whole grains, vegetables, fish and yogurt do best. Sugary drinks and processed
+        meat do worst. Sweet and savoury snacks can’t score above {LOW_CAP}, which is our own rule.
       </Txt>
       <Txt size={15} color={C.muted} leading={1.5} style={{ marginTop: 10 }}>
-        For nutrition, a low level gets 100 points, medium 50 and high 0, and we average the ones
-        that are listed. The levels are the UK front-of-pack limits, which are different for drinks
-        and food.
+        For sugar and salt, a day’s limit in 100 g gets no points: {DAY_LIMIT.sugar} g of sugar or{" "}
+        {DAY_LIMIT.salt} g of salt. Drinks count a 330 ml can. Packs don’t split added sugar from
+        natural sugar, so if any is added we count it all.
       </Txt>
       <Txt size={15} color={C.muted} leading={1.5} style={{ marginTop: 10 }}>
-        If we don’t know how processed a product is, it gets a partial score from nutrition only.
-        That can’t go above {PARTIAL_CAP}. If you add the ingredients from the pack, we estimate the
-        NOVA group from the rules Open Food Facts publishes.
+        If we don’t know how processed a product is, it gets a partial score of up to {PARTIAL_CAP}.
+        If you add the ingredients from the pack, we estimate it from the rules Open Food Facts
+        publishes.
       </Txt>
       <Txt size={15} color={C.muted} leading={1.5} style={{ marginTop: 10 }}>
-        These are Trace’s own rules and they’re still being reviewed. The score describes what’s
-        listed on the pack. It isn’t medical advice. Product facts come from Open Food Facts.
+        These studies show links, not proof, and how much each part counts is our own judgement. The
+        score isn’t medical advice. Product facts come from Open Food Facts.
       </Txt>
       <Press
         accessibilityRole="link"
