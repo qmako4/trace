@@ -6,6 +6,7 @@ import type { FoodType, OFFProduct } from "@/types";
 import { additivesFor, worstConcern, type Additive, type Source } from "./additives";
 import { foodType, isScored } from "./foodTypes";
 import { isDrink } from "./ingredients";
+import { additivesIn } from "./packIngredients";
 import { DAY_LIMIT, LOW_CAP, sugarAndSalt } from "./scoring";
 
 export type ReasonIcon = "sugar" | "salt" | "factory" | "food" | "leaf" | "additive" | "fibre";
@@ -95,7 +96,10 @@ function typeReason(t: FoodType): { good: boolean; reason: Reason } | null {
 const grams = (n: number) => `${Number(n.toFixed(n < 1 ? 2 : 1))} g`;
 
 function additiveReason(product: OFFProduct): { where: keyof Reasons; reason: Reason } | null {
-  const list = additivesFor(product.additives_tags ?? []);
+  // Open Food Facts misses some that the ingredients name. Chalk and vitamin C
+  // are left to its tags, because flour and juice have them added as nutrients.
+  const named = additivesIn(product.ingredients_text ?? "").filter((e) => e !== "e170" && e !== "e300");
+  const list = additivesFor([...(product.additives_tags ?? []), ...named]);
   if (list.length === 0) {
     // No tags can also mean nobody has added the ingredients yet.
     if (!product.ingredients_text || (product.additives_n ?? 0) > 0) return null;
@@ -125,7 +129,7 @@ function additiveReason(product: OFFProduct): { where: keyof Reasons; reason: Re
           ? `${unrated} we haven’t rated yet`
           : "None with a known concern";
   return {
-    where: flagged > 0 ? "negatives" : unrated > 0 ? "other" : "positives",
+    where: flagged > 0 ? "negatives" : "other",
     reason: {
       id: "additives",
       icon: "additive",

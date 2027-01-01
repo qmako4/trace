@@ -9,7 +9,7 @@ import { isDrink, isSquash } from "./ingredients";
 // concentrate). Open Food Facts texts can be in the pack's own language.
 const ADDED_SUGAR =
   /\b(?:sugars?|sucre|az[uú]car|zucker|zucchero|honey|miel|honig|syrups?|sirops?|molasses|treacle|dextrose|glucose|fructose|sucrose|juice concentrates?|concentrated \w+ juice)\b/i;
-const NOT_ADDED = /\b(?:no added|without added|sans) (?:sugars?|sucres?)\b|\bsugar[\s-]?snap\b/gi;
+const NOT_ADDED = /\b(?:no added|without added|sans) (?:sugars?|sucres?)\b|\bsugar[\s-]?(?:snap|free)\b|\bsucrose (?:acetate|esters?)\b|\bglucose oxidase\b/gi;
 
 export function hasAddedSugar(product: OFFProduct): boolean {
   return ADDED_SUGAR.test((product.ingredients_text ?? "").replace(NOT_ADDED, " "));

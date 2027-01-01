@@ -23,8 +23,8 @@ test("Toblerone is mostly negatives", () => {
   });
   assert.deepEqual(titles(p), [
     ["High in added sugar", "Ultra-processed", "Sweet snack"],
-    ["Low in salt", "Additives"],
-    [],
+    ["Low in salt"],
+    ["Additives"],
   ]);
 });
 
@@ -58,7 +58,7 @@ test("squash, sweet yogurt and garden peas get the right type", () => {
   const type = (tags: string, over: Partial<OFFProduct>) =>
     foodType(product({ categories_tags: tags.split(" ").map((t) => `en:${t}`), ...over })).name;
   assert.equal(
-    type("beverages sodas", { product_name: "Orange squash", ingredients_text: "Water, orange", additives_tags: ["en:e955"] }),
+    type("beverages sodas", { product_name: "Orange squash", ingredients_text: "Water, orange from concentrate, stabiliser (sucrose acetate isobutyrate)", additives_tags: ["en:e955"] }),
     "Diet drink",
   );
   assert.equal(type("yogurts", { ingredients_text: "Milk, sugar" }), "Sweetened yogurt");

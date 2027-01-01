@@ -287,7 +287,10 @@ export function worstConcern(list: Additive[]): Concern | null {
 // Worst first. Open Food Facts lists a family next to its members
 // (e472 and e472e), so the family is dropped when a member is there.
 export function additivesFor(tags: string[]): Additive[] {
-  const codes = [...new Set(tags.map(additiveCode).filter((c): c is string => c !== null))];
+  const codes = [...new Set(tags.map(additiveCode))].filter(
+    // Food law counts gelatine as a food, whatever number a database gives it.
+    (c): c is string => c !== null && c !== "e428" && c !== "e441",
+  );
   return codes
     .filter((c) => /[a-h]$/.test(c) || !codes.some((d) => d !== c && /[a-h]$/.test(d) && d.slice(0, -1) === c))
     .map(additive)

@@ -43,18 +43,23 @@ const ABOUT: Array<[RegExp, string]> = [
   [/\bmilk powder\b|\bpowdered milk\b|\bdried\b.*\bmilk\b/i, "Milk with the water taken out."],
   [/\bbuttermilk\b/i, "The liquid left from making butter, or milk soured with cultures."],
   [/\b(?:coconut|almond|oat|soya?|rice) milk\b/i, "A plant drink, not dairy milk."],
-  [/\bmilk\b/i, "Dairy milk."],
+  [/\bmilk fat\b|\bbutter\s?(?:fat|oil)\b/i, "The fat from dairy milk."],
+  [/\bmilk\b(?! protein)/i, "Dairy milk."],
   [/\b(?:peanut|nut|shea) butter\b/i, "Ground nuts or nut fat, not dairy butter."],
   [/\bbutter\b(?!\s?beans?)/i, "Churned cream."],
   [/\bcheese\b|\bcheddar\b/i, "Made from milk, cultures and usually salt."],
   [/\bwhole\s?(?:meal|wheat|grain)\b|\boats?\b/i, "A whole grain, with its bran and fibre left in."],
   [/\bwheat\b.*\bflour\b|^flour\b/i, "Ground wheat. In the UK, white and brown flour has vitamins and minerals added by law."],
-  [/\bgluten\b/i, "The protein in wheat, added to make dough stretchy."],
+  [/\bbreadcrumbs?\b/i, "Dried, ground bread."],
+  [/\bgluten\b(?![\s-]free)/i, "The protein in wheat, added to make dough stretchy."],
   [/\bmalt(?:ed)?\b/i, "Sprouted, dried grain, usually barley."],
   [/\byeast extract\b/i, "Made from yeast and used for savoury taste."],
   [/\byeast\b/i, "Makes dough rise."],
   [/\bflavou?rings?\b|\bflavou?rs?\b|\baroma\b/i, "Added for taste or smell. Packs don’t have to say exactly what’s in it."],
   [/\bsalt\b/i, "Added for taste and to help food keep."],
+  [/\b(?:carbonated|sparkling) water\b/i, "Water made fizzy with carbon dioxide."],
+  [/\bgelatine?\b/i, "Made from animal skin and bones. It makes food set."],
+  [/\bpur[ée]e\b|\btomato paste\b/i, "Fruit or vegetables cooked down or crushed until smooth."],
   [/\bwater\b/i, "Plain water."],
   [/\bvinegar\b/i, "Gives a sharp taste and helps food keep."],
   [/\blive\b|\bcultures?\b|\bferments?\b/i, "Bacteria used to make yogurt or cheese."],
@@ -83,15 +88,31 @@ const CATEGORY_INFO: Array<[RegExp, string]> = [
 
 const E_NUMBER = /\be\s?-?(\d{3,4}[a-z]?)\b/i;
 
+// Typed lists often miss a closing bracket, which would swallow everything
+// after it. Those opening brackets are ignored.
+function unclosedBrackets(text: string): Set<number> {
+  const open: number[] = [];
+  for (let i = 0; i < text.length; i++) {
+    if ("([{".includes(text[i])) open.push(i);
+    else if (")]}".includes(text[i])) open.pop();
+  }
+  return new Set(open);
+}
+
+// Pack wording that gets typed in with the list.
+const NOT_INGREDIENT =
+  /^(?:allergy advice|for allergens|see ingredients|made (?:using|with|from)|produced|packed|prepared (?:with|from|using)|per\b|may contain|suitable for|store\b|warning|typical|contains? (?:milk|nuts|gluten|wheat|soya?|egg)\b)/i;
+
 // Splits on commas and semicolons that aren't inside brackets, and leaves
 // decimal commas such as "2,5%" alone.
 export function splitIngredients(text: string): string[] {
   const out: string[] = [];
+  const unclosed = unclosedBrackets(text);
   let depth = 0;
   let current = "";
   for (let i = 0; i < text.length; i++) {
     const ch = text[i];
-    if (ch === "(" || ch === "[" || ch === "{") depth++;
+    if (ch === "(" || ch === "[" || ch === "{") depth += unclosed.has(i) ? 0 : 1;
     else if (ch === ")" || ch === "]" || ch === "}") depth = Math.max(0, depth - 1);
     const decimalComma =
       ch === "," && /\d/.test(text[i - 1] ?? "") && /\d/.test(text[i + 1] ?? "");
@@ -113,8 +134,10 @@ export function parseIngredients(text: string | null | undefined): Ingredient[] 
     .replace(/\s+/g, " ")
     .replace(/^\s*ingredients?\s*:\s*/i, "")
     .trim();
-  return splitIngredients(clean).map((raw) => {
-    const item = raw.replace(/[.\s]+$/, "");
+  const items = splitIngredients(clean)
+    .map((raw) => raw.replace(/^[\s\-–*•.:]+|[\s\-–*•.:]+$/g, ""))
+    .filter((item) => item && !NOT_INGREDIENT.test(item));
+  return items.map((item) => {
     const category = CATEGORY_INFO.find(([re]) => re.test(item));
     const eNumber = E_NUMBER.exec(item);
     const bracket = /[([{](.+)[)\]}]/.exec(item);
