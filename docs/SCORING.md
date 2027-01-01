@@ -72,5 +72,5 @@ We can't copy it: it needs [54 measures](https://pubmed.ncbi.nlm.nih.gov/3711798
 Code: `services/ingredientEstimate.ts`. Used by "Scan the ingredients", which needs no barcode or internet.
 - We guess the food type from the first few ingredients, and the sugar and salt from their place in the list (or the percentage on the pack). The normal scoring rules do the rest. It is always labelled as an estimate.
 - No score when the text isn't an English ingredients list, or for salt or sugar on their own. Unknown food types can't score above 59.
-- Checked on 3,000 UK products from the Open Food Facts export of 28 December 2026 that were not used to write the rules, using typed-in lists: 2,734 could be estimated. 75% got the same label as our full score, 14% a better one and 11% a worse one. 3% were two or more labels too good. The average gap was 10 points.
+- Checked on 3,000 UK products from the Open Food Facts export of 28 December 2026 that were not used to write the rules, using typed-in lists: 2,734 could be estimated. 76% got the same label as our full score, 13% a better one and 10% a worse one. 3% were two or more labels too good. The average gap was 9 points.
 - That compares our estimate with our own full score. It doesn't include mistakes the camera makes reading the pack.
