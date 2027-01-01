@@ -9,6 +9,7 @@ import {
   spreadSamePlace,
   zoomStep,
 } from "../services/mapGroups";
+import hours from "../data/raw-milk-hours.json";
 import { RAW_MILK_FARMS } from "../services/rawMilk";
 
 const farms = spreadSamePlace(RAW_MILK_FARMS);
@@ -46,5 +47,15 @@ test("tapping any group splits it", () => {
       const parts = after.filter((a) => a.farms.some((f) => g.farms.some((x) => x.id === f.id)));
       assert.ok(parts.length > 1, `${g.key} stays joined from zoom ${zoom}`);
     }
+  }
+});
+
+test("opening times belong to real farms and name their source", () => {
+  const ids = new Set(RAW_MILK_FARMS.map((f) => f.id));
+  for (const [id, h] of Object.entries(hours.farms)) {
+    assert.ok(ids.has(id), id);
+    assert.ok(h.what && h.lines.length > 0, id);
+    assert.ok(new URL(h.source).hostname, id);
+    assert.match(h.checked, /^\d{4}-\d{2}-\d{2}$/);
   }
 });

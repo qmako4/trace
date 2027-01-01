@@ -1,6 +1,171 @@
 {
   "_meta": {
-    "note": "Opening times published by each farm, with the page they came from. Farms not listed here have no times we could confirm. Keys are ids in raw-milk-farms.json."
+    "note": "Opening times published by each farm, or by a local or farming directory that lists it, with the page they came from. Farms not listed here have no times we could confirm. Keys are ids in raw-milk-farms.json."
   },
-  "farms": {}
+  "farms": {
+    "fsa-1": {
+      "what": "Farm shop",
+      "lines": [
+        "Mon to Sat: 8am to 5pm",
+        "Sun: 10am to 3pm"
+      ],
+      "source": "https://www.gazegillorganics.co.uk/farm-shop-amp-visits-57-w.asp",
+      "checked": "2027-01-01"
+    },
+    "fsa-2": {
+      "what": "Farm shop",
+      "lines": [
+        "Every day: 8am to 6pm"
+      ],
+      "source": "https://hampshirefare.co.uk/?p=4586",
+      "checked": "2027-01-01"
+    },
+    "fsa-14": {
+      "what": "Raw milk collection",
+      "lines": [
+        "Mon, Wed and Fri: 1pm to 4pm",
+        "Closed on bank holidays"
+      ],
+      "source": "https://walthamplace.com/farm/raw-milk",
+      "checked": "2027-01-01"
+    },
+    "fsa-23": {
+      "what": "Milk machine",
+      "lines": [
+        "Tue to Sun: 8am to 7pm",
+        "Mon: closed"
+      ],
+      "source": "https://www.producedinkent.co.uk/news/raw-milk-cheese-vending-machines-at-kingcott-dairy-staplehurst",
+      "checked": "2027-01-01"
+    },
+    "fsa-30": {
+      "what": "Dairy shop",
+      "lines": [
+        "Every day: 10am to 6pm"
+      ],
+      "source": "https://www.baysleaporganic.co.uk/opening-hours",
+      "checked": "2027-01-01"
+    },
+    "fsa-31": {
+      "what": "Milk collection",
+      "lines": [
+        "Wed to Sat: 12 noon to 4pm"
+      ],
+      "source": "https://www.farminguk.com/agricultural-directory/wheelbirks-farm_56633.html",
+      "checked": "2027-01-01"
+    },
+    "fsa-48": {
+      "what": "Dairy",
+      "lines": [
+        "Every day: 7am to 9pm"
+      ],
+      "source": "https://www.greystokevillage.co.uk/?p=31183",
+      "checked": "2027-01-01"
+    },
+    "fsa-57": {
+      "what": "Farm shop",
+      "lines": [
+        "Every day: 9am to 5pm"
+      ],
+      "source": "http://www.lowsizerghbarn.co.uk",
+      "checked": "2027-01-01"
+    },
+    "fsa-66": {
+      "what": "Shop",
+      "lines": [
+        "Wed to Sat: 9am to 2.30pm"
+      ],
+      "source": "https://www.leicestershirecheese.co.uk/tea-room-cheese-shop",
+      "checked": "2027-01-01"
+    },
+    "fsa-67": {
+      "what": "Milk machine",
+      "lines": [
+        "Every day: 7am to 6pm"
+      ],
+      "source": "https://dawlicious.co.uk/",
+      "checked": "2027-01-01"
+    },
+    "fsa-68": {
+      "what": "Shop and collections",
+      "lines": [
+        "Mon and Tue: 12 noon to 6pm",
+        "Wed and Thu: 10am to 6pm",
+        "Fri: 10am to 5.30pm",
+        "Sat: 9am to 5.30pm",
+        "Sun: 10am to 4pm"
+      ],
+      "source": "http://www.straightfromthecow.co.uk",
+      "checked": "2027-01-01"
+    },
+    "fsa-69": {
+      "what": "Dairy",
+      "lines": [
+        "Every day: 7am to 7pm"
+      ],
+      "source": "https://costonhalldairy.co.uk",
+      "checked": "2027-01-01"
+    },
+    "fsa-72": {
+      "what": "Farm shop",
+      "lines": [
+        "Tue to Fri: 8.30am to 11am, 3pm to 6.30pm",
+        "Sat and Sun: 8.30am to 12 noon, 3pm to 6.30pm",
+        "Mon: closed"
+      ],
+      "source": "https://horsepoolfarmshop.uk/",
+      "checked": "2027-01-01"
+    },
+    "fsa-77": {
+      "what": "Milk machine",
+      "lines": [
+        "Every day: 6am to 10pm"
+      ],
+      "source": "https://www.farminguk.com/agricultural-directory/chase-farm-milk_58190.html",
+      "checked": "2027-01-01"
+    },
+    "fsa-79": {
+      "what": "Milk machine",
+      "lines": [
+        "Mon to Fri: 7am to 7pm",
+        "Sat and Sun: 7am to 6pm"
+      ],
+      "source": "https://www.udderlyfreshrawmilk.net/",
+      "checked": "2027-01-01"
+    },
+    "fsa-90": {
+      "what": "Raw milk",
+      "lines": [
+        "Every day: 11am to 3.45pm"
+      ],
+      "source": "http://www.hiltonburyjerseys.co.uk/",
+      "checked": "2027-01-01"
+    },
+    "fsa-101": {
+      "what": "Milk machine",
+      "lines": [
+        "Every day: 6.30am to 9pm"
+      ],
+      "source": "https://dumelowsdairy.co.uk/",
+      "checked": "2027-01-01"
+    },
+    "fsa-103": {
+      "what": "Farm shop",
+      "lines": [
+        "Mon to Sat: 9am to 5pm",
+        "Sun: closed"
+      ],
+      "source": "https://www.tablehurstfarm.org.uk/",
+      "checked": "2027-01-01"
+    },
+    "fsa-119": {
+      "what": "Farm shop",
+      "lines": [
+        "Mon to Sat: 9am to 6pm",
+        "Closed on Sundays and bank holidays"
+      ],
+      "source": "https://plaw-hatch-farm.squarespace.com",
+      "checked": "2027-01-01"
+    }
+  }
 }
